@@ -540,10 +540,19 @@ function shell(t) {
       </div>
     </div>`;
 }
+// Búsqueda flexible: sin tildes ni mayúsculas, y "7f", "7 f" o "7° F" encuentran 7° F ("24c" encuentra la cochera 24 C).
+const norm = t => String(t ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+const soloAlfa = t => norm(t).replace(/[^a-z0-9]/g, '');
+function coincide(u, q) {
+  const qn = norm(q).trim(); if (!qn) return true;
+  if (norm(ufull(u) + ' ' + ocup(u)).includes(qn)) return true;
+  const qc = soloAlfa(q); if (!qc) return false;
+  return soloAlfa(uname(u)).startsWith(qc) || soloAlfa(usub(u)).replace(/^cochera/, '').startsWith(qc) || soloAlfa(ufull(u)).startsWith(qc);
+}
 const claveEstado = u => { const l = S.liqs[u.id]; if (u.sinEntregar) return 'fid'; if (!l) return 'sin'; const t = tot(l); return t.saldo <= 0.005 ? 'pagado' : t.pagado > 0 ? 'parcial' : 'debe'; };
 function lista(t) {
   const q = S.q[t].toLowerCase(), f = S.isAdmin ? S.f[t] : '';
-  return S.units.filter(u => u.tipo === t && (!q || (ufull(u) + ' ' + ocup(u)).toLowerCase().includes(q)) && (!f || claveEstado(u) === f));
+  return S.units.filter(u => u.tipo === t && coincide(u, q) && (!f || claveEstado(u) === f));
 }
 function filtrar(t, v) { S.f[t] = v; S.page[t] = 1; renderTabla(t); }
 function renderTabla(t) {
