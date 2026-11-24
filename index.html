@@ -1059,7 +1059,8 @@ function iniciarCarrusel() { paneles.forEach(preparar); mover(0, false); setTime
 
 /* ---------- Balance y control de gastos (solo administración) ---------- */
 const RUBROS = {
-  serv: ['Servicios EMSA / SAMSA', 'fa-bolt', '#e3c27a'],
+  emsa: ['Servicio EMSA (energía)', 'fa-bolt', '#e3c27a'],
+  samsa: ['Servicio SAMSA (agua)', 'fa-droplet', '#5fd0e0'],
   pers: ['Personal: portería y limpieza', 'fa-user-gear', '#7cc4ff'],
   mant: ['Mantenimiento y reparaciones', 'fa-screwdriver-wrench', '#6ee7b7'],
   adm: ['Administración y gestión', 'fa-briefcase', '#c4b5fd'],
@@ -1072,7 +1073,7 @@ const RUBROS = {
 };
 // Conceptos habituales del libro; al elegir uno se completa el rubro.
 const CONCEPTOS = [
-  ['Pago servicios SAMSA', 'serv'], ['Pago servicios EMSA', 'serv'], ['Débitos del banco por comisiones (incluye IVA)', 'banc'],
+  ['Pago servicios SAMSA', 'samsa'], ['Pago servicios EMSA', 'emsa'], ['Débitos del banco por comisiones (incluye IVA)', 'banc'],
   ['Servicios de portería / limpieza / mantenimiento - Antonio', 'pers'], ['Servicios de portería / limpieza / mantenimiento - Daniel', 'pers'], ['Servicios de portería / limpieza / mantenimiento - Alberto', 'pers'],
   ['Mantenimiento de ascensores - Gómez Itatí Argentino', 'mant'], ['Logística, gestiones y administración', 'adm'], ['Impuesto s/ créditos Ley 25.413', 'banc'], ['Impuesto s/ débitos Ley 25.413', 'banc'],
   ['Impuesto sobre los ingresos brutos', 'banc'], ['Pago tasa general de inmuebles - Municipalidad de Posadas', 'tasa'], ['Perfumantes, desodorantes e insumos de limpieza para portería', 'ins'],
@@ -1080,6 +1081,8 @@ const CONCEPTOS = [
   ['Artefactos de luminaria y luces de emergencia (pasillos y escaleras)', 'mant'], ['Pilas para perfumantes de portería', 'ins'], ['Cinta aisladora para portería', 'ins'],
   ['Nuevos controles para cocheras PA y PB', 'mant'], ['Trabajos en sala de tanques', 'mant']
 ];
+// Los gastos guardados antes con el rubro único "serv" se reparten según el concepto.
+const rubroDe = g => { const r = g.rubro || 'otro'; return r === 'serv' ? (/samsa/i.test(g.concepto || '') ? 'samsa' : 'emsa') : r; };
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 const balDoc = pid => { const b = S.priv['balance_' + pid]; return { gastos: b?.gastos || [], otros: b?.otros || [] }; };
 const balCfg = () => ({ saldoInicial: 0, desde: '', ...(S.priv.balance_config || {}) });
@@ -1158,13 +1161,13 @@ function renderBalance() {
   const tono = v => v >= 0 ? 'text-emerald-400' : 'text-rose-400';
   const filas = [['Expensas comunes · unidades funcionales', ing.ordUF], ['Expensas comunes · cocheras', ing.ordUC], ['Tasa municipal · unidades funcionales', ing.tasaUF], ['Tasa municipal · cocheras', ing.tasaUC], ['EMSA + SAMSA · unidades funcionales', ing.servUF], ['EMSA · cocheras', ing.servUC], ['Extraordinarias · unidades funcionales', ing.extUF], ['Extraordinarias · cocheras', ing.extUC]];
   // Gastos por rubro
-  const porRubro = Object.keys(RUBROS).map(k => ({ k, n: RUBROS[k][0], c: RUBROS[k][2], v: sumM(b.gastos.filter(g => (g.rubro || 'otro') === k)) })).filter(r => r.v > 0).sort((a, c) => c.v - a.v);
+  const porRubro = Object.keys(RUBROS).map(k => ({ k, n: RUBROS[k][0], c: RUBROS[k][2], v: sumM(b.gastos.filter(g => rubroDe(g) === k)) })).filter(r => r.v > 0).sort((a, c) => c.v - a.v);
   const ejec = (real, rec) => rec > 0 ? Math.round(real / rec * 100) : 0;
   const barra = (t, real, rec) => { const p = ejec(real, rec), cl = p > 100 ? 'bg-rose-500' : p > 85 ? 'bg-amber-400' : 'bg-emerald-500'; return `<div class="space-y-1.5"><div class="flex justify-between text-xs"><span class="text-slate-300">${t}</span><b class="${p > 100 ? 'text-rose-400' : 'text-slate-200'}">${p}%</b></div>
     <div class="h-2.5 rounded-full bg-white/5 overflow-hidden"><div class="h-full rounded-full ${cl}" style="width:${Math.min(100, p)}%"></div></div>
     <div class="flex justify-between text-[11px] text-slate-400"><span>Gastado ${$f(real)}</span><span>Cobrado ${$f(rec)}</span></div></div>`; };
   const q = S.bf.q.toLowerCase();
-  const G = b.gastos.filter(g => (!S.bf.rubro || (g.rubro || 'otro') === S.bf.rubro) && (!q || (g.concepto + ' ' + (g.comp || '')).toLowerCase().includes(q))).sort((a, c) => (c.fecha || '').localeCompare(a.fecha || ''));
+  const G = b.gastos.filter(g => (!S.bf.rubro || rubroDe(g) === S.bf.rubro) && (!q || (g.concepto + ' ' + (g.comp || '')).toLowerCase().includes(q))).sort((a, c) => (c.fecha || '').localeCompare(a.fecha || ''));
   const hist = S.periodos.every(p => ingFor(p.id));
   const evo = [...S.periodos].sort((a, c) => a.id.localeCompare(c.id)).map(p => ({ id: p.id, x: balanceDe(p.id), s: saldoCaja(p.id) }));
   box.innerHTML = `
@@ -1229,7 +1232,7 @@ function renderBalance() {
     </div>
     <div class="overflow-x-auto"><table class="w-full text-left text-xs">
       <thead class="bg-white/[.03] text-slate-400"><tr><th class="p-3">Fecha</th><th class="p-3">Rubro</th><th class="p-3">Concepto</th><th class="p-3">Comprobante</th><th class="p-3">Tipo</th><th class="p-3 text-right">Importe</th><th class="p-3"></th></tr></thead>
-      <tbody class="divide-y divide-white/5">${G.map(g => { const r = RUBROS[g.rubro || 'otro'] || RUBROS.otro; return `<tr class="hover:bg-white/[.03]">
+      <tbody class="divide-y divide-white/5">${G.map(g => { const r = RUBROS[rubroDe(g)] || RUBROS.otro; return `<tr class="hover:bg-white/[.03]">
         <td class="p-3 text-slate-400 whitespace-nowrap">${fdate(g.fecha)}</td>
         <td class="p-3 whitespace-nowrap"><span class="inline-flex items-center gap-1.5 px-2 py-1 rounded-full border border-white/10 text-[10px]" style="color:${r[2]}"><i class="fa-solid ${r[1]}"></i>${r[0]}</span></td>
         <td class="p-3 text-slate-200 min-w-[220px]">${esc(g.concepto)}</td><td class="p-3 text-slate-400">${esc(g.comp || '—')}</td>
@@ -1273,7 +1276,7 @@ function abrirGasto(id) {
   const g = id ? balDoc(S.pid).gastos.find(x => x.id === id) : null; S.gedit = g ? g.id : null;
   $('mg-title').textContent = g ? 'Editar gasto' : 'Registrar gasto';
   $('mg-fecha').value = g?.fecha || (hoy().slice(0, 7) === S.pid ? hoy() : S.pid + '-01');
-  $('mg-tipo').value = g?.tipo || 'ord'; $('mg-rubro').value = g?.rubro || 'otro';
+  $('mg-tipo').value = g?.tipo || 'ord'; $('mg-rubro').value = g ? rubroDe(g) : 'otro';
   $('mg-concepto').value = g?.concepto || ''; $('mg-comp').value = g?.comp || ''; $('mg-monto').value = g?.monto ?? '';
   openModal('m-gasto'); $('mg-concepto').focus();
 }
@@ -1312,7 +1315,7 @@ async function importarServicios() {
   const p = per(), b = balDoc(S.pid); let n = 0;
   [['samsa', 'Pago servicios SAMSA', p.samsa, p.nroSamsa], ['emsa', 'Pago servicios EMSA', p.emsa, p.nroEmsa]].forEach(([src, c, m, nro]) => {
     if (!(m > 0) || b.gastos.some(g => g.src === src)) return;
-    b.gastos.push({ id: uid(), fecha: S.pid + '-01', tipo: 'ord', rubro: 'serv', concepto: c, comp: nro ? 'Fc. ' + nro : '', monto: r2(m), src }); n++;
+    b.gastos.push({ id: uid(), fecha: S.pid + '-01', tipo: 'ord', rubro: src, concepto: c, comp: nro ? 'Fc. ' + nro : '', monto: r2(m), src }); n++;
   });
   if (!n) return toast('EMSA y SAMSA ya están cargados, o el período no tiene importes.', 'error');
   await saveBal(S.pid, b); renderBalance(); toast(`${n} gasto${n > 1 ? 's' : ''} de servicios cargado${n > 1 ? 's' : ''}.`);
@@ -1335,7 +1338,7 @@ function descargar(nombre, tipo, contenido) {
 function gastosCSV() {
   const num = n => String(n).replace('.', ','), cel = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
   const filas = [['Período', 'Fecha', 'Tipo', 'Rubro', 'Concepto', 'Comprobante', 'Importe']];
-  [...S.periodos].sort((a, c) => a.id.localeCompare(c.id)).forEach(p => balDoc(p.id).gastos.forEach(g => filas.push([plabel(p.id), fdate(g.fecha), g.tipo === 'ext' ? 'Extraordinario' : 'Común', (RUBROS[g.rubro] || RUBROS.otro)[0], g.concepto, g.comp || '', num(g.monto)])));
+  [...S.periodos].sort((a, c) => a.id.localeCompare(c.id)).forEach(p => balDoc(p.id).gastos.forEach(g => filas.push([plabel(p.id), fdate(g.fecha), g.tipo === 'ext' ? 'Extraordinario' : 'Común', (RUBROS[rubroDe(g)] || RUBROS.otro)[0], g.concepto, g.comp || '', num(g.monto)])));
   if (filas.length === 1) return toast('Todavía no hay gastos cargados.', 'error');
   descargar('Gastos_Torre_Aymara.csv', 'text/csv;charset=utf-8', '﻿' + filas.map(f => f.map((v, i) => i === 6 ? v : cel(v)).join(';')).join('\r\n'));
   toast('CSV descargado (abre directo en Excel).');
@@ -1356,7 +1359,7 @@ async function balancePDF() {
   linea('TOTAL EXPENSAS + OTROS INGRESOS', x.ingTot, { b: 1, s: 11, c: [6, 95, 70] });
   [['ord', 'GASTOS DE EXPENSAS COMUNES'], ['ext', 'GASTOS DE EXPENSAS EXTRAORDINARIAS']].forEach(([t, tt]) => {
     const G = x.b.gastos.filter(g => (g.tipo === 'ext') === (t === 'ext')); if (!G.length) return; titulo(tt);
-    Object.keys(RUBROS).forEach(k => { const R = G.filter(g => (g.rubro || 'otro') === k); if (!R.length) return;
+    Object.keys(RUBROS).forEach(k => { const R = G.filter(g => rubroDe(g) === k); if (!R.length) return;
       linea(RUBROS[k][0], sumM(R), { b: 1, i: 3, c: [71, 85, 105] }); R.forEach(g => linea(g.concepto + (g.comp ? ` (${g.comp})` : ''), g.monto, { i: 8, s: 8.8 })); });
     linea('Total ' + tt.toLowerCase().replace('gastos de ', ''), sumM(G), { b: 1 });
   });
