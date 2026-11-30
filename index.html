@@ -2255,15 +2255,19 @@ const turMesRango = (ym) => {
   return [ym + "-01", ym + "-" + String(new Date(Date.UTC(y, m, 0)).getUTCDate()).padStart(2, "0")];
 };
 const turnosMes = (ym, cfg = turCfg()) => turnosRango(cfg, ...turMesRango(ym));
-function tarifaDe(nombre, ym) {
-  const T = S.turPriv?.tarifas || {};
-  let v = 0, k = "";
+const DEF_PAGO = { vh: 6150, seg: { Daniel: 17115, Antonio: 17115, Alberto: 16132 } };
+function valorDe(campo, nombre, ym) {
+  const T = S.turPriv?.[campo] || {};
+  let v = null, k = "";
   for (const m in T) if (m <= ym && m >= k && T[m] && T[m][nombre] != null) {
     k = m;
     v = +T[m][nombre] || 0;
   }
   return v;
 }
+const tarifaDe = (n, ym) => valorDe("tarifas", n, ym) ?? DEF_PAGO.vh;
+const seguroDe = (n, ym) => valorDe("seguros", n, ym) ?? (DEF_PAGO.seg[n] || 0);
+const nd = (n) => (+n || 0).toLocaleString("es-AR", { maximumFractionDigits: 2 });
 function resumenTurnos(L, ym) {
   const R = {};
   L.forEach((x) => {
@@ -2275,8 +2279,8 @@ function resumenTurnos(L, ym) {
   });
   const orden = [.../* @__PURE__ */ new Set([...turCfg().rotaciones.flatMap((r) => r.porteros), ...Object.keys(R)])].filter((n) => R[n]);
   return orden.map((n) => {
-    const vh = tarifaDe(n, ym);
-    return { nombre: n, ...R[n], vh, pago: r2(R[n].hs * vh) };
+    const vh = tarifaDe(n, ym), seg = seguroDe(n, ym), pago = r2(R[n].hs * vh);
+    return { nombre: n, ...R[n], vh, seg, pago, dias: R[n].hs / 8, trans: r2(pago + seg) };
   });
 }
 function ahoraAR() {
@@ -2343,7 +2347,7 @@ async function cargarTurPriv() {
   } catch (e) {
     console.error(e);
   }
-  S.turPriv = { tarifas: d.tarifas && typeof d.tarifas === "object" ? d.tarifas : {} };
+  S.turPriv = { tarifas: d.tarifas && typeof d.tarifas === "object" ? d.tarifas : {}, seguros: d.seguros && typeof d.seguros === "object" ? d.seguros : {} };
 }
 function renderTurnos() {
   const box = $("sec-turnos");
@@ -2358,7 +2362,7 @@ function renderTurnos() {
     return;
   }
   const cfg = turCfg(), ym = S.turMes, L = turnosMes(ym, cfg), R = resumenTurnos(L, ym), publicado = !!(S.tur && S.tur.rotaciones.length);
-  const horas = L.reduce((a, x) => a + x.hs, 0), pagoTot = r2(R.reduce((a, x) => a + x.pago, 0)), conTarifa = R.some((x) => x.vh > 0);
+  const horas = L.reduce((a, x) => a + x.hs, 0), sum = (k) => r2(R.reduce((a, x) => a + x[k], 0));
   const nombres = (x) => {
     const r = rotDe(cfg, x.fecha);
     return [.../* @__PURE__ */ new Set([...r ? r.porteros : [], x.portero])];
@@ -2386,14 +2390,16 @@ function renderTurnos() {
   </div>
   ${L.length ? `
   <div class="glass overflow-hidden">
-    <div class="px-4 py-3 border-b border-white/10 flex flex-wrap justify-between gap-2"><h3 class="text-sm font-bold text-blue-400"><i class="fa-solid fa-clock"></i> Carga horaria y honorarios</h3><span class="text-xs text-slate-400">${L.length} turnos · ${horas} horas en el mes</span></div>
-    <div class="overflow-x-auto"><table class="w-full text-left text-[13px] whitespace-nowrap"><thead class="bg-slate-950/45 text-slate-300"><tr><th class="px-3 py-2">Portero</th><th class="px-3 py-2 text-right">Turnos</th><th class="px-3 py-2 text-right">Horas</th><th class="px-3 py-2 text-right">Nocturnas</th><th class="px-3 py-2 text-right">Sáb y dom</th><th class="px-3 py-2 text-right">Valor por hora</th><th class="px-3 py-2 text-right">Honorarios</th><th class="px-3 py-2"></th></tr></thead>
-    <tbody class="divide-y divide-white/10">${R.map((x) => `<tr><td class="px-3 py-2 font-semibold text-white">${esc(x.nombre)}</td><td class="px-3 py-2 text-right">${x.n}</td><td class="px-3 py-2 text-right font-bold text-blue-300">${x.hs}</td><td class="px-3 py-2 text-right text-slate-300">${x.noct}</td><td class="px-3 py-2 text-right text-slate-300">${x.fin}</td>
-      <td class="px-3 py-1 text-right"><input type="number" min="0" step="0.01" value="${x.vh || ""}" placeholder="0" aria-label="Valor por hora de ${esc(x.nombre)}" data-n="${esc(x.nombre)}" onchange="turTarifa(this.dataset.n,this.value)" class="inp !py-1 !px-2 !w-28 text-right text-xs"></td>
-      <td class="px-3 py-2 text-right font-bold ${x.pago > 0 ? "text-emerald-400" : "text-slate-500"}">${x.pago > 0 ? $f(x.pago) : "—"}</td>
+    <div class="px-4 py-3 border-b border-white/10 flex flex-wrap justify-between gap-2"><h3 class="text-sm font-bold text-blue-400"><i class="fa-solid fa-clock"></i> Liquidación de honorarios · ${mesTxt(ym)}</h3><span class="text-xs text-slate-400">${L.length} turnos · ${horas} horas en el mes</span></div>
+    <div class="overflow-x-auto"><table class="w-full text-left text-[13px] whitespace-nowrap"><thead class="bg-slate-950/45 text-slate-300"><tr><th class="px-3 py-2">Portero</th><th class="px-3 py-2 text-right">Horas</th><th class="px-3 py-2 text-right">Días trabajados</th><th class="px-3 py-2 text-right">Valor hora</th><th class="px-3 py-2 text-right">Total</th><th class="px-3 py-2 text-right">Seguros</th><th class="px-3 py-2 text-right">A transferir</th><th class="px-3 py-2"></th></tr></thead>
+    <tbody class="divide-y divide-white/10">${R.map((x) => `<tr><td class="px-3 py-2 font-semibold text-white">${esc(x.nombre)}</td><td class="px-3 py-2 text-right font-bold text-blue-300">${x.hs}</td><td class="px-3 py-2 text-right text-slate-300">${nd(x.dias)}</td>
+      <td class="px-3 py-1 text-right"><input type="number" min="0" step="0.01" value="${x.vh}" aria-label="Valor por hora de ${esc(x.nombre)}" data-n="${esc(x.nombre)}" onchange="turValor('tarifas',this.dataset.n,this.value)" class="inp !py-1 !px-2 !w-28 text-right text-xs"></td>
+      <td class="px-3 py-2 text-right">${$f(x.pago)}</td>
+      <td class="px-3 py-1 text-right"><input type="number" min="0" step="0.01" value="${x.seg}" aria-label="Seguro de ${esc(x.nombre)}" data-n="${esc(x.nombre)}" onchange="turValor('seguros',this.dataset.n,this.value)" class="inp !py-1 !px-2 !w-28 text-right text-xs"></td>
+      <td class="px-3 py-2 text-right font-bold text-emerald-400">${$f(x.trans)}</td>
       <td class="px-3 py-2 text-right"><button data-n="${esc(x.nombre)}" onclick="turnosPDF(this.dataset.n)" class="btn glass-btn !py-1" title="Detalle de horas para liquidar"><i class="fa-solid fa-file-pdf"></i> Liquidación</button></td></tr>`).join("")}</tbody>
-    <tfoot class="bg-slate-950/30 font-bold"><tr><td class="px-3 py-2">Total</td><td class="px-3 py-2 text-right">${L.length}</td><td class="px-3 py-2 text-right text-blue-300">${horas}</td><td class="px-3 py-2 text-right">${R.reduce((a, x) => a + x.noct, 0)}</td><td class="px-3 py-2 text-right">${R.reduce((a, x) => a + x.fin, 0)}</td><td></td><td class="px-3 py-2 text-right text-emerald-400">${conTarifa ? $f(pagoTot) : "—"}</td><td></td></tr></tfoot></table></div>
-    <p class="px-4 py-2 text-[11px] text-slate-400 border-t border-white/10">El valor por hora de un mes rige también para los siguientes hasta que lo cambies. Solo lo ve la administración. Nocturnas = turnos que terminan al día siguiente (22 a 06 y 20 a 06).</p>
+    <tfoot class="bg-slate-950/30 font-bold"><tr><td class="px-3 py-2">Total</td><td class="px-3 py-2 text-right text-blue-300">${horas}</td><td class="px-3 py-2 text-right">${nd(horas / 8)}</td><td></td><td class="px-3 py-2 text-right">${$f(sum("pago"))}</td><td class="px-3 py-2 text-right">${$f(sum("seg"))}</td><td class="px-3 py-2 text-right text-emerald-400">${$f(sum("trans"))}</td><td></td></tr></tfoot></table></div>
+    <p class="px-4 py-2 text-[11px] text-slate-400 border-t border-white/10">Días trabajados = horas ÷ 8. Total = horas × valor hora. A transferir = total + seguros. El valor hora y el seguro de un mes rigen también para los siguientes hasta que los cambies. Solo los ve la administración.</p>
   </div>
   <div class="glass overflow-hidden"><div class="overflow-x-auto"><table class="w-full text-left text-[13px] whitespace-nowrap"><thead class="bg-slate-950/45 text-slate-300"><tr><th class="px-3 py-2">Fecha</th><th class="px-3 py-2">Horario</th><th class="px-3 py-2">Día</th><th class="px-3 py-2">Portero</th><th class="px-3 py-2 text-right">Horas</th></tr></thead><tbody class="divide-y divide-white/10">${L.map(fila).join("")}</tbody></table></div></div>` : `<div class="glass p-6 text-center text-sm text-slate-400">No hay una rotación definida para ${mesTxt(ym)}. Tocá “Rotación” y elegí desde qué fecha rige.</div>`}`;
 }
@@ -2420,13 +2426,13 @@ async function turCambiar(key, nombre) {
   });
   toast(nombre && nombre !== x.base ? `Turno del ${fdate(x.fecha)} (${hh(x.ini)} a ${hh(x.fin)}) pasó a ${nombre}.` : "Volvió el turno que corresponde por rotación.");
 }
-async function turTarifa(nombre, v) {
+async function turValor(campo, nombre, v) {
   await cargarTurPriv();
-  const T = S.turPriv.tarifas, ym = S.turMes;
-  (T[ym] ||= {})[nombre] = Math.max(0, +v || 0);
+  const T = S.turPriv[campo] ||= {};
+  (T[S.turMes] ||= {})[nombre] = Math.max(0, +v || 0);
   await setDoc(doc(db, "privado", "tarifas_porteros"), clean(S.turPriv));
   renderTurnos();
-  toast("Valor por hora guardado.");
+  toast("Guardado.");
 }
 function turListaRot() {
   const cfg = turCfg();
@@ -2491,8 +2497,10 @@ function turnosCSV() {
   const cel = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`, R = resumenTurnos(L, S.turMes);
   const filas = [["Fecha", "Horario", "Día", "Portero", "Horas"].map(cel).join(";")];
   L.forEach((x) => filas.push([fdate(x.fecha), `${hh(x.ini)} a ${hh(x.fin)}`, DIAS[x.dow], x.portero, x.hs].map((v, i) => i === 4 ? v : cel(v)).join(";")));
-  filas.push("", ["Portero", "Turnos", "Horas", "Nocturnas", "Sáb y dom", "Valor por hora", "Honorarios"].map(cel).join(";"));
-  R.forEach((x) => filas.push([cel(x.nombre), x.n, x.hs, x.noct, x.fin, String(x.vh).replace(".", ","), String(x.pago).replace(".", ",")].join(";")));
+  const c = (n) => String(n).replace(".", ",");
+  filas.push("", ["Portero", "Horas", "Días trabajados", "Valor hora", "Total", "Seguros", "A transferir"].map(cel).join(";"));
+  R.forEach((x) => filas.push([cel(x.nombre), x.hs, c(x.dias), c(x.vh), c(x.pago), c(x.seg), c(x.trans)].join(";")));
+  filas.push([cel("Total"), L.reduce((a, x) => a + x.hs, 0), c(L.reduce((a, x) => a + x.hs, 0) / 8), "", c(r2(R.reduce((a, x) => a + x.pago, 0))), c(r2(R.reduce((a, x) => a + x.seg, 0))), c(r2(R.reduce((a, x) => a + x.trans, 0)))].join(";"));
   descargar(`Turnos_Porteria_${S.turMes}.csv`, "text/csv;charset=utf-8", "\uFEFF" + filas.join("\r\n"));
   toast("CSV descargado (abre directo en Excel).");
 }
@@ -2505,7 +2513,7 @@ async function turnosPDF(nombre) {
   } catch (e) {
     return toast(e.message, "error");
   }
-  const { jsPDF } = J, d = new jsPDF(), R = resumenTurnos(L, ym), conTarifa = R.some((x) => x.vh > 0);
+  const { jsPDF } = J, d = new jsPDF(), R = resumenTurnos(L, ym), tt = (k) => r2(R.reduce((a, x) => a + x[k], 0));
   let y = 52;
   const nueva = () => {
     if (y + 7 > 284) {
@@ -2550,7 +2558,7 @@ async function turnosPDF(nombre) {
   d.text(mesTxt(ym).toUpperCase(), 14, 36.5);
   const verde = [226, 239, 218], gris = [241, 245, 249];
   if (nombre) {
-    const mis = L.filter((x) => x.portero === nombre), r = R.find((x) => x.nombre === nombre) || { n: 0, hs: 0, noct: 0, fin: 0, vh: 0, pago: 0 };
+    const mis = L.filter((x) => x.portero === nombre), r = R.find((x) => x.nombre === nombre) || { n: 0, hs: 0, noct: 0, fin: 0, vh: 0, pago: 0, seg: 0, trans: 0, dias: 0 };
     d.setTextColor(30, 41, 59);
     d.setFont("helvetica", "bold");
     d.setFontSize(13);
@@ -2561,11 +2569,8 @@ async function turnosPDF(nombre) {
     mis.forEach((x) => fila([fdate(x.fecha), DIAS[x.dow], `${hh(x.ini)} a ${hh(x.fin)}`, x.noct ? "Nocturno" : "Diurno", x.hs], xs2, al2, { fill: x.dow === 0 || x.dow === 6 ? verde : null }));
     y += 3;
     titulo("RESUMEN DEL MES");
-    [["Turnos cumplidos", r.n], ["Horas totales", r.hs], ["Horas nocturnas", r.noct], ["Horas en sábado y domingo", r.fin]].forEach(([k, v]) => fila([k, v], [18, 194], ["left", "right"]));
-    if (r.vh > 0) {
-      fila(["Valor por hora", $f(r.vh)], [18, 194], ["left", "right"]);
-      fila(["HONORARIOS A LIQUIDAR", $f(r.pago)], [18, 194], ["left", "right"], { b: 1, s: 11, c: [6, 95, 70], fill: [236, 253, 245] });
-    }
+    [["Turnos cumplidos", r.n], ["Horas totales", r.hs], ["Días trabajados (horas ÷ 8)", nd(r.dias)], ["Horas nocturnas", r.noct], ["Horas en sábado y domingo", r.fin], ["Valor por hora", $f(r.vh)], ["Total (horas × valor hora)", $f(r.pago)], ["Seguros", $f(r.seg)]].forEach(([k, v]) => fila([k, v], [18, 194], ["left", "right"]));
+    fila(["A TRANSFERIR", $f(r.trans)], [18, 194], ["left", "right"], { b: 1, s: 11, c: [6, 95, 70], fill: [236, 253, 245] });
     y = Math.max(y + 22, 250);
     nueva();
     d.setDrawColor(100, 116, 139);
@@ -2578,12 +2583,11 @@ async function turnosPDF(nombre) {
     d.save(`Horas_${nombre.replace(/[^\w]+/g, "_")}_${ym}.pdf`);
     return;
   }
-  titulo("CARGA HORARIA POR PORTERO");
-  const xs1 = conTarifa ? [18, 90, 112, 138, 164, 194] : [18, 110, 140, 168, 194], al1 = conTarifa ? ["left", "right", "right", "right", "right", "right"] : ["left", "right", "right", "right", "right"];
-  const cab = conTarifa ? ["Portero", "Turnos", "Horas", "Noct.", "Sáb/Dom", "Honorarios"] : ["Portero", "Turnos", "Horas", "Nocturnas", "Sáb y dom"];
-  fila(cab, xs1, al1, { b: 1, fill: gris });
-  R.forEach((x) => fila(conTarifa ? [x.nombre, x.n, x.hs, x.noct, x.fin, x.pago > 0 ? $f(x.pago) : "-"] : [x.nombre, x.n, x.hs, x.noct, x.fin], xs1, al1));
-  fila(conTarifa ? ["Total", L.length, L.reduce((a, x) => a + x.hs, 0), R.reduce((a, x) => a + x.noct, 0), R.reduce((a, x) => a + x.fin, 0), $f(R.reduce((a, x) => a + x.pago, 0))] : ["Total", L.length, L.reduce((a, x) => a + x.hs, 0), R.reduce((a, x) => a + x.noct, 0), R.reduce((a, x) => a + x.fin, 0)], xs1, al1, { b: 1, fill: gris });
+  titulo("LIQUIDACIÓN DE HONORARIOS");
+  const xs1 = [18, 74, 94, 118, 146, 170, 196], al1 = ["left", "right", "right", "right", "right", "right", "right"];
+  fila(["Portero", "Horas", "Días", "Valor hora", "Total", "Seguros", "A transferir"], xs1, al1, { b: 1, fill: gris, s: 8.3 });
+  R.forEach((x) => fila([x.nombre, x.hs, nd(x.dias), $f(x.vh), $f(x.pago), $f(x.seg), $f(x.trans)], xs1, al1, { s: 8.3 }));
+  fila(["Total", R.reduce((a, x) => a + x.hs, 0), nd(R.reduce((a, x) => a + x.hs, 0) / 8), "", $f(tt("pago")), $f(tt("seg")), $f(tt("trans"))], xs1, al1, { b: 1, fill: gris, s: 8.3 });
   titulo("CRONOGRAMA DEL MES");
   const xs = [18, 50, 90, 120, 194], al = ["left", "left", "left", "left", "right"];
   fila(["Fecha", "Día", "Horario", "Portero", "Horas"], xs, al, { b: 1, fill: gris });
@@ -2651,7 +2655,7 @@ Object.assign(window, Object.fromEntries(Object.entries({
   closeModal,
   turMesIr,
   turCambiar,
-  turTarifa,
+  turValor,
   turCfgAbrir,
   turGuardarRot,
   turRotQuitar,
