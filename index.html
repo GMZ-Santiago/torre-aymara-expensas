@@ -576,8 +576,14 @@ const PRIV_KEYS = ["deudaAnterior", "recargo", "pagos", "debe"];
 const splitLiq = (l) => {
   const pub = {}, pri = {};
   for (const k in l) (PRIV_KEYS.includes(k) ? pri : pub)[k] = l[k];
+  pub.total = tot(l).total;
   return [pub, pri];
 };
+function totV(l) {
+  const t = tot(l);
+  if (!S.isAdmin && l.total != null) t.total = l.total;
+  return t;
+}
 const opsLiq = (pid, id, l) => {
   const [pub, pri] = splitLiq(l);
   return [(b) => b.set(doc(db, "periodos", pid, "liq", id), clean(pub)), (b) => b.set(doc(db, "periodos", pid, "cuenta", id), clean(pri))];
@@ -622,7 +628,8 @@ async function leerLiqs(pid, adm = S.isAdmin, directo = false) {
     m[d.id] = { ...m[d.id] || {}, ...d.data() };
   });
   if (!directo) S.cache[pid] = { adm, m };
-  if (adm && !hayCopia && !directo) publicarCopia(pid, Object.fromEntries(Object.entries(m).map(([k, l]) => [k, splitLiq(l)[0]])));
+  const desactualizada = adm && hayCopia && Object.values(m).some((l) => l.ord != null && r2(l.total) !== tot(l).total);
+  if (adm && (!hayCopia || desactualizada) && !directo) publicarCopia(pid, Object.fromEntries(Object.entries(m).map(([k, l]) => [k, splitLiq(l)[0]])));
   return m;
 }
 async function sincronizarCopia() {
@@ -760,7 +767,7 @@ function renderTabla(t) {
   const cols = A ? ["Unidad", "m²", "Titular", "Ordinarias", "EMSA/SAMSA", "Extra", "Tasa", "Saldo ant.", "Mora", "Total", "Pagado", "Estado", "WA"] : ["Unidad", "m²", "Titular", "Ordinarias", "EMSA/SAMSA", "Extra", "Tasa", "Total del mes"];
   $("th-" + t).innerHTML = `<tr>${cols.map((h) => `<th class="p-3 font-semibold">${h}</th>`).join("")}</tr>`;
   $("tb-" + t).innerHTML = rows.map((u) => {
-    const l = S.liqs[u.id], [lb, cl] = A ? estado(u, l) : ["", ""], c = (v) => `<td class="p-3 text-slate-300">${v}</td>`, x = l ? tot(l) : null;
+    const l = S.liqs[u.id], [lb, cl] = A ? estado(u, l) : ["", ""], c = (v) => `<td class="p-3 text-slate-300">${v}</td>`, x = l ? totV(l) : null;
     return `<tr onclick="detalle('${esc(u.id)}')" class="hover:bg-white/10 cursor-pointer">
       <td class="p-3"><div class="font-bold ${t === "depto" ? "text-blue-400" : "text-indigo-400"}">${esc(uname(u))}</div><div class="text-[10px] text-slate-500">${esc(usub(u))}</div></td>${c(u.m2 + " m²")}
       <td class="p-3 text-slate-200 max-w-[200px] truncate">${esc(ocup(u))}</td>
@@ -879,11 +886,11 @@ function detalle(uid2) {
   let h = `<div class="bg-slate-950 p-3 rounded-xl border border-slate-800 flex justify-between gap-3"><div><span class="text-[10px] text-slate-400 block">Titular${u.rol ? " (" + esc(u.rol.toLowerCase()) + ")" : ""}</span><b>${esc(ocup(u) || "—")}</b></div><div class="text-right shrink-0"><span class="text-[10px] text-slate-400 block">Superficie</span><b class="text-blue-400">${u.m2} m²</b>${mm}</div></div>`;
   if (!l) h += '<p class="text-slate-400">Sin liquidación para este período.</p>';
   else {
-    const t = tot(l);
+    const t = totV(l);
     h += `<div class="bg-slate-950 p-3 rounded-xl border border-slate-800">${row("Ordinarias", l.ord)}${row(u.tipo === "depto" ? "EMSA / SAMSA" : "EMSA (energía)", l.serv || 0)}${row("Extraordinarias", l.ext)}${row("Tasa municipal", l.tasa)}${A ? row("Saldo anterior", l.deudaAnterior || 0) + row("Recargo por mora", l.recargo || 0) : ""}</div>
       <div class="bg-blue-950/40 border border-blue-500/30 p-3 rounded-xl flex justify-between"><b class="text-blue-200">${A ? "Total" : "Expensa"} ${plabel(S.pid)}</b><b class="text-base">${$f(t.total)}</b></div>`;
     if (u.sinEntregar) h += `<div class="bg-indigo-950/30 border border-indigo-500/30 p-3 rounded-xl">Unidad sin entregar: estas expensas están a cargo del fideicomiso.<br>Importe a cargo del fideicomiso: <b>${$f(t.total)}</b></div>`;
-    else if (!A) h += '<p class="text-[11px] text-slate-400">El saldo anterior, los recargos y los pagos de tu unidad te los informa la administración.</p>';
+    else if (!A) h += '<p class="text-[11px] text-slate-400">El total incluye el saldo anterior y los recargos de tu unidad, si corresponden. Los pagos te los informa la administración.</p>';
     else {
       h += `<div class="bg-slate-950 p-3 rounded-xl border border-slate-800">${row("Pagado", t.pagado, "text-emerald-400")}${row(t.saldo < -5e-3 ? "Saldo a favor (se descuenta el mes siguiente)" : t.saldo > 5e-3 ? "Saldo pendiente (pasa al mes siguiente)" : "Saldo", t.saldo, t.saldo > 5e-3 ? "text-amber-400" : t.saldo < -5e-3 ? "text-emerald-400" : "")}`;
       (l.pagos || []).forEach((g, i) => h += `<div class="flex justify-between text-[11px] text-slate-400 border-t border-slate-800 pt-1 mt-1"><span>${fdate(g.fecha)} ${esc(g.nota || "")}</span><span>${$f(g.monto)} ${A ? `<button onclick="quitarPago(${i})" aria-label="Quitar pago" class="text-rose-400 ml-2 cursor-pointer"><i class="fa-solid fa-trash"></i></button>` : ""}</span></div>`);
@@ -898,6 +905,7 @@ function detalle(uid2) {
 async function propagarSiguiente(pid, uid2, l) {
   const sig = S.periodos.filter((p) => p.id > pid).sort((a, b) => a.id.localeCompare(b.id));
   let cur = l, n = 0;
+  const cambios = [];
   for (const pc of sig) {
     const [a, b] = await Promise.all([getDoc(doc(db, "periodos", pc.id, "liq", uid2)), getDoc(doc(db, "periodos", pc.id, "cuenta", uid2))]);
     if (!a.exists() || cur.fid) break;
@@ -908,10 +916,28 @@ async function propagarSiguiente(pid, uid2, l) {
     nl.recargo = calcMora(cur, pc);
     cur = nl;
     n++;
+    const tn = tot(nl).total;
+    cambios.push([pc.id, tn]);
+    await setDoc(doc(db, "periodos", pc.id, "liq", uid2), { total: tn }, { merge: true });
     const cm = S.cache[pc.id] && S.cache[pc.id].m[uid2];
     if (cm) {
       cm.deudaAnterior = nl.deudaAnterior;
       cm.recargo = nl.recargo;
+      cm.total = tn;
+    }
+  }
+  for (const [pid2, tn] of cambios) {
+    try {
+      const ref = doc(db, "publico", "liq_" + pid2), sn = await getDoc(ref);
+      if (sn.exists()) {
+        const o = JSON.parse(sn.data().j);
+        if (o[uid2]) {
+          o[uid2].total = tn;
+          await setDoc(ref, copiaDe(o));
+        }
+      }
+    } catch (e) {
+      console.error(e);
     }
   }
   return n;
@@ -955,7 +981,7 @@ async function descargarPDF() {
   } catch (e) {
     return toast(e.message, "error");
   }
-  const { jsPDF } = J, d = new jsPDF(), t = tot(l);
+  const { jsPDF } = J, d = new jsPDF(), t = totV(l);
   d.setFillColor(15, 23, 42);
   d.rect(0, 0, 210, 40, "F");
   d.setTextColor(255);
@@ -1014,7 +1040,7 @@ async function descargarPDF() {
     d.text(`Pagado: ${$f(t.pagado)}      Saldo: ${$f(t.saldo)}`, 14, y);
     y += 10;
   } else {
-    d.text(d.splitTextToSize("El saldo anterior, los recargos y los pagos los informa la administración.", 182), 14, y);
+    d.text(d.splitTextToSize("El total incluye el saldo anterior y los recargos de tu unidad, si corresponden. Los pagos los informa la administración.", 182), 14, y);
     y += 10;
   }
   d.text(d.splitTextToSize(`Pago fuera de término: +${p.recargo1}% el mes siguiente (si se paga dentro del mes) / +${p.recargo2}% (si se paga el mes posterior).`, 182), 14, y);
