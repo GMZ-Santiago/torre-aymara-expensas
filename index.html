@@ -394,7 +394,7 @@ const S = {
   cola: [],
   ci: 0,
   hist: {},
-  bf: { rubro: "", q: "" },
+  bf: { rubro: "", q: "", orden: "carga" },
   kpi: {},
   gedit: null,
   oedit: null
@@ -1795,7 +1795,8 @@ function renderBalance() {
     <div class="flex justify-between text-[11px] text-slate-400"><span>Gastado ${$f(real)}</span><span>Cobrado ${$f(rec)}</span></div></div>`;
   };
   const q = S.bf.q.toLowerCase();
-  const G = b.gastos.filter((g) => (!S.bf.rubro || rubroDe(g) === S.bf.rubro) && (!q || (g.concepto + " " + (g.comp || "")).toLowerCase().includes(q))).sort((a, c) => (c.fecha || "").localeCompare(a.fecha || ""));
+  const G = b.gastos.filter((g) => (!S.bf.rubro || rubroDe(g) === S.bf.rubro) && (!q || (g.concepto + " " + (g.comp || "")).toLowerCase().includes(q)));
+  if (S.bf.orden === "fecha") G.sort((a, c) => (c.fecha || "").localeCompare(a.fecha || ""));
   const hist = S.periodos.every((p) => ingFor(p.id));
   const evo = [...S.periodos].sort((a, c) => a.id.localeCompare(c.id)).map((p) => ({ id: p.id, x: balanceDe(p.id), s: saldoCaja(p.id) }));
   box.innerHTML = `
@@ -1853,6 +1854,7 @@ function renderBalance() {
       <h3 class="text-sm font-bold text-blue-400"><i class="fa-solid fa-list-check"></i> Detalle de gastos <span class="text-slate-500 font-normal">(${G.length}${G.length !== b.gastos.length ? " de " + b.gastos.length : ""})</span></h3>
       <div class="flex gap-2">
         <select aria-label="Filtrar por rubro" onchange="S.bf.rubro=this.value;renderBalance()" class="inp !w-auto"><option value="">Todos los rubros</option>${Object.entries(RUBROS).map(([k, r]) => `<option value="${k}" ${S.bf.rubro === k ? "selected" : ""}>${r[0]}</option>`).join("")}</select>
+        <select aria-label="Ordenar gastos" onchange="S.bf.orden=this.value;renderBalance()" class="inp !w-auto"><option value="carga" ${S.bf.orden !== "fecha" ? "selected" : ""}>Orden de carga</option><option value="fecha" ${S.bf.orden === "fecha" ? "selected" : ""}>Por fecha (nuevos primero)</option></select>
         <input aria-label="Buscar gasto" placeholder="Buscar…" value="${esc(S.bf.q)}" oninput="S.bf.q=this.value;clearTimeout(S.bt);S.bt=setTimeout(()=>{renderBalance();const e=$('bq');e&&(e.focus(),e.setSelectionRange(1e3,1e3))},250)" id="bq" class="inp !w-40">
       </div>
     </div>
