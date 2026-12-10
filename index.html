@@ -275,7 +275,8 @@
       <button onclick="generarPeriodo()" class="btn bg-blue-600 hover:bg-blue-500 text-white flex-1">Generar / recalcular período</button>
       <button onclick="abrirCola()" class="btn bg-emerald-600 hover:bg-emerald-500 text-white flex-1"><i class="fa-brands fa-whatsapp"></i> Enviar por WhatsApp</button>
       <button onclick="copiarGrupo()" class="btn bg-slate-800 hover:bg-slate-700 text-slate-200 flex-1"><i class="fa-regular fa-copy"></i> Copiar mensaje del grupo</button>
-      <button onclick="pendientesXLSX()" class="btn bg-amber-600 hover:bg-amber-500 text-white flex-1" title="Excel con las UF y cocheras que todavía deben en el período seleccionado"><i class="fa-solid fa-file-excel"></i> Excel de pendientes</button>
+      <button onclick="pendientesXLSX('depto')" class="btn bg-amber-600 hover:bg-amber-500 text-white flex-1" title="Excel con las UF que todavía deben en el período seleccionado"><i class="fa-solid fa-file-excel"></i> Excel UF pendientes</button>
+      <button onclick="pendientesXLSX('cochera')" class="btn bg-amber-600 hover:bg-amber-500 text-white flex-1" title="Excel con las cocheras (UC) que todavía deben en el período seleccionado"><i class="fa-solid fa-file-excel"></i> Excel UC pendientes</button>
     </div>
   </div>
 
@@ -2073,15 +2074,15 @@ const XL = (() => {
   }
   return { libro, S: S2, col };
 })();
-function pendientesXLSX() {
+function pendientesXLSX(tipo) {
   if (!S.isAdmin) return toast("Solo para administradores.", "error");
   if (!S.pid) return toast("No hay período seleccionado.", "error");
   const p = per(), s = XL.S, hd = hoy(), pl = plabel(S.pid).toUpperCase();
   const venc = p.vencimiento ? p.vencimiento.split("-").reverse().map((v, i) => i === 2 ? v.slice(2) : v).join("/") : "—";
   const fh = fdate(hd);
-  const pend = (t) => S.units.filter((u) => u.tipo === t && ["debe", "parcial"].includes(claveEstado(u))).sort(porNumero);
-  const UF = pend("depto"), UC = pend("cochera");
-  if (!UF.length && !UC.length) return toast("No hay unidades con deuda en este período.", "success");
+  const pend = (t) => S.units.filter((u) => u.tipo === t && claveEstado(u) === "debe").sort(porNumero);
+  const esUF = tipo !== "cochera", LST = pend(esUF ? "depto" : "cochera");
+  if (!LST.length) return toast(`No hay ${esUF ? "UF" : "cocheras"} con deuda en este período.`, "success");
   const m2UF = S.units.filter((u) => u.tipo === "depto").reduce((a, u) => a + (+u.m2 || 0), 0);
   const base = (u) => {
     const l = S.liqs[u.id], t = tot(l), ps = [...l.pagos || []].sort((a, b) => a.fecha.localeCompare(b.fecha));
@@ -2121,7 +2122,7 @@ function pendientesXLSX() {
     return { nombre, rows, merges, cols: anchos, congelar: 6, alt: { 0: 26, 5: 42 } };
   };
   const T = (v, st) => ({ v, s: st ?? s.t }), M = (v) => ({ v: r2(v), s: s.$ });
-  const fUF = UF.map((u) => {
+  const fUF = (esUF ? LST : []).map((u) => {
     const { l, t, mes, sal, fp } = base(u), fid = /fideicomiso/i.test(ocup(u));
     return { pend: t.saldo, celdas: [
       T(String(u.piso), s.c),
@@ -2141,12 +2142,11 @@ function pendientesXLSX() {
       M(t.total),
       M(t.pagado),
       T(fp, s.c),
-      M(t.saldo),
       T("Debe", s.debe)
     ] };
   });
-  const cabUF = ["PISO", "U.F.", "LETRA (UBICACIÓN)", "M2 DPTO", "M2 ESPACIOS COMUNES", "M2 TOTALES", "PROPIETARIO / INQUILINO", "% DE C/DPTO", "EXPENSAS ORDINARIAS", "EXPENSAS EXTRAORDINARIAS", "TASA BARRIDO Y LIMPIEZA - MUN.", "EMSA / SAMSA", "TOTAL A PAGAR DEL MES", "SALDO ACUMULADO (*)", "TOTAL GENERAL A PAGAR", "IMPORTE PAGADO", "FECHA DE PAGO", "SALDO PENDIENTE", "ESTADO"];
-  const fUC = UC.map((u) => {
+  const cabUF = ["PISO", "U.F.", "LETRA (UBICACIÓN)", "M2 DPTO", "M2 ESPACIOS COMUNES", "M2 TOTALES", "PROPIETARIO / INQUILINO", "% DE C/DPTO", "EXPENSAS ORDINARIAS", "EXPENSAS EXTRAORDINARIAS", "TASA BARRIDO Y LIMPIEZA - MUN.", "EMSA / SAMSA", "TOTAL A PAGAR DEL MES", "SALDO ACUMULADO (*)", "TOTAL GENERAL A PAGAR", "IMPORTE PAGADO", "FECHA DE PAGO", "ESTADO"];
+  const fUC = (esUF ? [] : LST).map((u) => {
     const { l, t, mes, sal, fp } = base(u), fid = /fideicomiso/i.test(ocup(u));
     return { pend: t.saldo, celdas: [
       T(String(u.piso ?? ""), s.c),
@@ -2163,17 +2163,13 @@ function pendientesXLSX() {
       M(t.total),
       M(t.pagado),
       T(fp, s.c),
-      M(t.saldo),
       T("Debe", s.debe)
     ] };
   });
-  const cabUC = ["PISO", "UC", "N° COCHERA", "M2", "PROPIETARIO", "EXPENSAS ORDINARIAS", "EXPENSAS EXTRAORDINARIAS", "TASA BARRIDO Y LIMPIEZA - MUN.", "EMSA / SAMSA", "TOTAL A PAGAR DEL MES", "DEUDA ACUMULADA (*)", "TOTAL GENERAL A PAGAR", "IMPORTE PAGADO", "FECHA DE PAGO", "SALDO PENDIENTE", "ESTADO"];
-  const hojas = [
-    arma("UF pendientes", `DETALLE EXPENSAS ${pl} · VTO.: ${venc} · UNIDADES FUNCIONALES PENDIENTES DE PAGO`, cabUF, [7, 6, 14, 9, 11, 10, 34, 9, 15, 15, 15, 14, 16, 16, 17, 15, 13, 16, 9], null, fUF, [8, 9, 10, 11, 12, 13, 14, 15, 17]),
-    arma("UC pendientes", `DETALLE EXPENSAS COCHERAS ${pl} · VTO.: ${venc} · UNIDADES COMPLEMENTARIAS PENDIENTES DE PAGO`, cabUC, [8, 7, 10, 8, 34, 15, 15, 15, 14, 16, 16, 17, 15, 13, 16, 9], null, fUC, [5, 6, 7, 8, 9, 10, 11, 12, 14])
-  ];
-  descargar(`EXP_PENDIENTES_DE_PAGO_AL_${hd.slice(8, 10)}${hd.slice(5, 7)}${hd.slice(2, 4)}.xlsx`, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", XL.libro(hojas));
-  toast(`Excel descargado: ${UF.length} UF y ${UC.length} cocheras con deuda.`);
+  const cabUC = ["PISO", "UC", "N° COCHERA", "M2", "PROPIETARIO", "EXPENSAS ORDINARIAS", "EXPENSAS EXTRAORDINARIAS", "TASA BARRIDO Y LIMPIEZA - MUN.", "EMSA / SAMSA", "TOTAL A PAGAR DEL MES", "DEUDA ACUMULADA (*)", "TOTAL GENERAL A PAGAR", "IMPORTE PAGADO", "FECHA DE PAGO", "ESTADO"];
+  const hoja = esUF ? arma("UF pendientes", `DETALLE EXPENSAS ${pl} · VTO.: ${venc} · UNIDADES FUNCIONALES PENDIENTES DE PAGO`, cabUF, [7, 6, 14, 9, 11, 10, 34, 9, 15, 15, 15, 14, 16, 16, 17, 15, 13, 9], null, fUF, [8, 9, 10, 11, 12, 13, 14, 15]) : arma("UC pendientes", `DETALLE EXPENSAS COCHERAS ${pl} · VTO.: ${venc} · UNIDADES COMPLEMENTARIAS PENDIENTES DE PAGO`, cabUC, [8, 7, 10, 8, 34, 15, 15, 15, 14, 16, 16, 17, 15, 13, 9], null, fUC, [5, 6, 7, 8, 9, 10, 11, 12]);
+  descargar(`EXP_${esUF ? "UF" : "UC"}_PENDIENTES_DE_PAGO_AL_${hd.slice(8, 10)}${hd.slice(5, 7)}${hd.slice(2, 4)}.xlsx`, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", XL.libro([hoja]));
+  toast(`Excel descargado: ${LST.length} ${esUF ? "UF" : "cocheras"} con deuda.`);
 }
 function descargar(nombre, tipo, contenido) {
   const a = document.createElement("a");
