@@ -275,8 +275,8 @@
       <button onclick="generarPeriodo()" class="btn bg-blue-600 hover:bg-blue-500 text-white flex-1">Generar / recalcular período</button>
       <button onclick="abrirCola()" class="btn bg-emerald-600 hover:bg-emerald-500 text-white flex-1"><i class="fa-brands fa-whatsapp"></i> Enviar por WhatsApp</button>
       <button onclick="copiarGrupo()" class="btn bg-slate-800 hover:bg-slate-700 text-slate-200 flex-1"><i class="fa-regular fa-copy"></i> Copiar mensaje del grupo</button>
-      <button onclick="pendientesXLSX('depto')" class="btn bg-amber-600 hover:bg-amber-500 text-white flex-1" title="Excel con las UF que todavía deben en el período seleccionado"><i class="fa-solid fa-file-excel"></i> Excel UF pendientes</button>
-      <button onclick="pendientesXLSX('cochera')" class="btn bg-amber-600 hover:bg-amber-500 text-white flex-1" title="Excel con las cocheras (UC) que todavía deben en el período seleccionado"><i class="fa-solid fa-file-excel"></i> Excel UC pendientes</button>
+      <button onclick="pendientesXLSX('depto')" class="btn bg-amber-600 hover:bg-amber-500 text-white flex-1" title="Excel con todas las UF y su estado de pago en el período seleccionado"><i class="fa-solid fa-file-excel"></i> Excel UF (estado de pagos)</button>
+      <button onclick="pendientesXLSX('cochera')" class="btn bg-amber-600 hover:bg-amber-500 text-white flex-1" title="Excel con todas las cocheras (UC) y su estado de pago en el período seleccionado"><i class="fa-solid fa-file-excel"></i> Excel UC (estado de pagos)</button>
     </div>
   </div>
 
@@ -2046,8 +2046,8 @@ const XL = (() => {
   }
   const bd = '<border><left style="thin"><color rgb="FF8A94A6"/></left><right style="thin"><color rgb="FF8A94A6"/></right><top style="thin"><color rgb="FF8A94A6"/></top><bottom style="thin"><color rgb="FF8A94A6"/></bottom><diagonal/></border>';
   const xf = (f, fi, b, nf, al) => `<xf numFmtId="${nf || 0}" fontId="${f}" fillId="${fi}" borderId="${b}" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyNumberFormat="1" applyAlignment="1"><alignment ${al || 'vertical="center"'}/></xf>`;
-  const styles = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><numFmts count="3"><numFmt numFmtId="164" formatCode="&quot;$&quot;\\ #,##0.00"/><numFmt numFmtId="165" formatCode="0.00%"/><numFmt numFmtId="166" formatCode="0.00"/></numFmts><fonts count="6"><font><sz val="10"/><name val="Calibri"/></font><font><b/><sz val="14"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font><font><b/><sz val="10"/><name val="Calibri"/></font><font><b/><sz val="10"/><color rgb="FFC00000"/><name val="Calibri"/></font><font><i/><sz val="9"/><name val="Calibri"/></font><font><sz val="10"/><color rgb="FF1F2937"/><name val="Calibri"/></font></fonts><fills count="5"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF1E3A5F"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFD9D9D9"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFF8CBAD"/></patternFill></fill></fills><borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border>${bd}</borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="14">` + xf(0, 0, 0) + xf(1, 2, 0, 0, 'horizontal="left" vertical="center"') + xf(2, 0, 0) + xf(2, 3, 1, 0, 'horizontal="center" vertical="center" wrapText="1"') + xf(5, 0, 1, 0, 'vertical="center" wrapText="1"') + xf(5, 0, 1, 164, 'horizontal="right" vertical="center"') + xf(5, 0, 1, 165, 'horizontal="center" vertical="center"') + xf(3, 0, 1, 0, 'horizontal="center" vertical="center"') + xf(5, 4, 1, 0, 'vertical="center" wrapText="1"') + xf(2, 3, 1, 164, 'horizontal="right" vertical="center"') + xf(5, 0, 1, 0, 'horizontal="center" vertical="center"') + xf(5, 0, 1, 166, 'horizontal="center" vertical="center"') + xf(2, 3, 1, 0, 'horizontal="right" vertical="center"') + xf(4, 0, 0, 0, 'vertical="top" wrapText="1"') + `</cellXfs></styleSheet>`;
-  const S2 = { n: 0, ban: 1, b: 2, h: 3, t: 4, $: 5, pc: 6, debe: 7, fid: 8, tot$: 9, c: 10, m2: 11, totL: 12, nota: 13 };
+  const styles = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><numFmts count="3"><numFmt numFmtId="164" formatCode="&quot;$&quot;\\ #,##0.00"/><numFmt numFmtId="165" formatCode="0.00%"/><numFmt numFmtId="166" formatCode="0.00"/></numFmts><fonts count="7"><font><sz val="10"/><name val="Calibri"/></font><font><b/><sz val="14"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font><font><b/><sz val="10"/><name val="Calibri"/></font><font><b/><sz val="10"/><color rgb="FFC00000"/><name val="Calibri"/></font><font><i/><sz val="9"/><name val="Calibri"/></font><font><sz val="10"/><color rgb="FF1F2937"/><name val="Calibri"/></font><font><b/><sz val="10"/><color rgb="FF1B7F3B"/><name val="Calibri"/></font></fonts><fills count="5"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF1E3A5F"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFD9D9D9"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFF8CBAD"/></patternFill></fill></fills><borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border>${bd}</borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="15">` + xf(0, 0, 0) + xf(1, 2, 0, 0, 'horizontal="left" vertical="center"') + xf(2, 0, 0) + xf(2, 3, 1, 0, 'horizontal="center" vertical="center" wrapText="1"') + xf(5, 0, 1, 0, 'vertical="center" wrapText="1"') + xf(5, 0, 1, 164, 'horizontal="right" vertical="center"') + xf(5, 0, 1, 165, 'horizontal="center" vertical="center"') + xf(3, 0, 1, 0, 'horizontal="center" vertical="center"') + xf(5, 4, 1, 0, 'vertical="center" wrapText="1"') + xf(2, 3, 1, 164, 'horizontal="right" vertical="center"') + xf(5, 0, 1, 0, 'horizontal="center" vertical="center"') + xf(5, 0, 1, 166, 'horizontal="center" vertical="center"') + xf(2, 3, 1, 0, 'horizontal="right" vertical="center"') + xf(4, 0, 0, 0, 'vertical="top" wrapText="1"') + xf(6, 0, 1, 0, 'horizontal="center" vertical="center"') + `</cellXfs></styleSheet>`;
+  const S2 = { n: 0, ban: 1, b: 2, h: 3, t: 4, $: 5, pc: 6, debe: 7, fid: 8, tot$: 9, c: 10, m2: 11, totL: 12, nota: 13, ok: 14 };
   function hoja(sh) {
     const ncol = sh.cols.length;
     const rows = sh.rows.map((r, i) => {
@@ -2059,14 +2059,14 @@ const XL = (() => {
         return typeof o.v === "number" ? `<c r="${ref}" s="${o.s || 0}"><v>${o.v}</v></c>` : `<c r="${ref}" s="${o.s || 0}" t="inlineStr"><is><t xml:space="preserve">${x(o.v)}</t></is></c>`;
       }).join("") + "</row>";
     }).join("");
-    return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><sheetViews><sheetView workbookViewId="0" showGridLines="0"><pane ySplit="${sh.congelar || 0}" topLeftCell="A${(sh.congelar || 0) + 1}" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><sheetFormatPr defaultRowHeight="15"/><cols>${sh.cols.map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`).join("")}</cols><sheetData>${rows}</sheetData>` + (sh.merges.length ? `<mergeCells count="${sh.merges.length}">${sh.merges.map((m) => `<mergeCell ref="${m}"/>`).join("")}</mergeCells>` : "") + `<pageMargins left="0.4" right="0.4" top="0.5" bottom="0.5" header="0.3" footer="0.3"/><pageSetup paperSize="9" orientation="landscape" fitToWidth="1" fitToHeight="0"/></worksheet>`;
+    return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><sheetViews><sheetView workbookViewId="0" showGridLines="0"><pane ySplit="${sh.congelar || 0}" topLeftCell="A${(sh.congelar || 0) + 1}" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><sheetFormatPr defaultRowHeight="15"/><cols>${sh.cols.map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`).join("")}</cols><sheetData>${rows}</sheetData>` + (sh.filtro ? `<autoFilter ref="${sh.filtro}"/>` : "") + (sh.merges.length ? `<mergeCells count="${sh.merges.length}">${sh.merges.map((m) => `<mergeCell ref="${m}"/>`).join("")}</mergeCells>` : "") + `<pageMargins left="0.4" right="0.4" top="0.5" bottom="0.5" header="0.3" footer="0.3"/><pageSetup paperSize="9" orientation="landscape" fitToWidth="1" fitToHeight="0"/></worksheet>`;
   }
   function libro(hojas) {
     const ns = 'xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"', rel = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
     return zip([
       ["[Content_Types].xml", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>${hojas.map((_, i) => `<Override PartName="/xl/worksheets/sheet${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join("")}</Types>`],
       ["_rels/.rels", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${rel}/officeDocument" Target="xl/workbook.xml"/></Relationships>`],
-      ["xl/workbook.xml", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook ${ns} xmlns:r="${rel}"><sheets>${hojas.map((h, i) => `<sheet name="${x(h.nombre)}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join("")}</sheets></workbook>`],
+      ["xl/workbook.xml", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook ${ns} xmlns:r="${rel}"><sheets>${hojas.map((h, i) => `<sheet name="${x(h.nombre)}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join("")}</sheets>${hojas.some((h) => h.filtro) ? "<definedNames>" + hojas.map((h, i) => h.filtro ? `<definedName name="_xlnm._FilterDatabase" localSheetId="${i}" hidden="1">'${x(h.nombre)}'!${h.filtro.replace(/([A-Z]+)(\d+)/g, "$$$1$$$2")}</definedName>` : "").join("") + "</definedNames>" : ""}</workbook>`],
       ["xl/_rels/workbook.xml.rels", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${hojas.map((_, i) => `<Relationship Id="rId${i + 1}" Type="${rel}/worksheet" Target="worksheets/sheet${i + 1}.xml"/>`).join("")}<Relationship Id="rId${hojas.length + 1}" Type="${rel}/styles" Target="styles.xml"/></Relationships>`],
       ["xl/styles.xml", styles],
       ...hojas.map((h, i) => [`xl/worksheets/sheet${i + 1}.xml`, hoja(h)])
@@ -2080,25 +2080,26 @@ function pendientesXLSX(tipo) {
   const p = per(), s = XL.S, hd = hoy(), pl = plabel(S.pid).toUpperCase();
   const venc = p.vencimiento ? p.vencimiento.split("-").reverse().map((v, i) => i === 2 ? v.slice(2) : v).join("/") : "—";
   const fh = fdate(hd);
-  const pend = (t) => S.units.filter((u) => u.tipo === t && claveEstado(u) === "debe").sort(porNumero);
+  const pend = (t) => S.units.filter((u) => u.tipo === t && ["debe", "parcial", "pagado", "fid"].includes(claveEstado(u)) && S.liqs[u.id]).sort(porNumero);
   const esUF = tipo !== "cochera", LST = pend(esUF ? "depto" : "cochera");
-  if (!LST.length) return toast(`No hay ${esUF ? "UF" : "cocheras"} con deuda en este período.`, "success");
+  if (!LST.length) return toast(`No hay ${esUF ? "UF" : "cocheras"} con liquidación en este período.`, "error");
   const m2UF = S.units.filter((u) => u.tipo === "depto").reduce((a, u) => a + (+u.m2 || 0), 0);
   const base = (u) => {
     const l = S.liqs[u.id], t = tot(l), ps = [...l.pagos || []].sort((a, b) => a.fecha.localeCompare(b.fecha));
     return { l, t, mes: r2(l.ord + (l.serv || 0) + l.ext + l.tasa), sal: r2((l.deudaAnterior || 0) + (l.recargo || 0)), fp: ps.length ? fdate(ps[ps.length - 1].fecha) : "" };
   };
+  const EST = (c) => c === "pagado" ? { v: "Pagado", s: s.ok } : c === "parcial" ? { v: "Pago parcial", s: s.debe } : c === "fid" ? { v: "Sin entregar", s: s.c } : { v: "Debe", s: s.debe };
   const arma = (nombre, titulo, cab, anchos, cuerpo, filas, nTot) => {
     const n = cab.length, rows = [], merges = [];
     const vac = (k) => Array(k).fill(null);
     rows.push([{ v: titulo, s: s.ban }, ...vac(n - 1)]);
     merges.push(`A1:${XL.col(n - 1)}1`);
-    rows.push([{ v: `Edificio Torre Aymará · Calle Beethoven 1650, Posadas, Misiones · Pendientes de pago al ${fh}`, s: s.b }, ...vac(n - 1)]);
+    rows.push([{ v: `Edificio Torre Aymará · Calle Beethoven 1650, Posadas, Misiones · Estado de pagos al ${fh}`, s: s.b }, ...vac(n - 1)]);
     merges.push(`A2:${XL.col(n - 1)}2`);
     rows.push([{ v: `CBU ${BANCO.cbu} · ${BANCO.banco} · Alias ${BANCO.alias} · CUIT ${BANCO.cuit}`, s: s.b }, ...vac(n - 1)]);
     merges.push(`A3:${XL.col(n - 1)}3`);
-    const adeuda = r2(filas.reduce((a, f) => a + f.pend, 0));
-    rows.push([{ v: `${filas.length} unidad(es) con deuda · Total adeudado: ${$f(adeuda)}`, s: s.b }, ...vac(n - 1)]);
+    const adeuda = r2(filas.reduce((a, f) => a + Math.max(f.pend, 0), 0)), cnt = (k) => filas.filter((f) => f.est === k).length;
+    rows.push([{ v: `${filas.length} unidades · ${cnt("Pagado")} pagadas · ${cnt("Pago parcial")} con pago parcial · ${cnt("Debe")} deben${cnt("Sin entregar") ? " · " + cnt("Sin entregar") + " sin entregar" : ""} · Total adeudado: ${$f(adeuda)}`, s: s.b }, ...vac(n - 1)]);
     merges.push(`A4:${XL.col(n - 1)}4`);
     rows.push(vac(n));
     rows.push(cab.map((c) => ({ v: c, s: s.h })));
@@ -2119,12 +2120,12 @@ function pendientesXLSX(tipo) {
     rows.push(vac(n));
     rows.push([{ v: "(*) El monto de deuda corresponde al capital más los recargos por mora calculados hasta el inicio del presente período.", s: s.nota }, ...vac(n - 1)]);
     merges.push(`A${rows.length}:${XL.col(n - 1)}${rows.length}`);
-    return { nombre, rows, merges, cols: anchos, congelar: 6, alt: { 0: 26, 5: 42 } };
+    return { nombre, rows, merges, cols: anchos, congelar: 6, alt: { 0: 26, 5: 42 }, filtro: filas.length ? `A6:${XL.col(n - 1)}${5 + filas.length}` : "" };
   };
   const T = (v, st) => ({ v, s: st ?? s.t }), M = (v) => ({ v: r2(v), s: s.$ });
   const fUF = (esUF ? LST : []).map((u) => {
-    const { l, t, mes, sal, fp } = base(u), fid = /fideicomiso/i.test(ocup(u));
-    return { pend: t.saldo, celdas: [
+    const { l, t, mes, sal, fp } = base(u), fid = /fideicomiso/i.test(ocup(u)), ce = claveEstado(u), est = EST(ce);
+    return { pend: ce === "fid" ? 0 : t.saldo, est: est.v, celdas: [
       T(String(u.piso), s.c),
       T(typeof u.uf === "number" ? u.uf : "", s.c),
       T(`${u.letra ?? ""}${u.ubicacion ? " (" + u.ubicacion + ")" : ""}`, s.c),
@@ -2142,13 +2143,14 @@ function pendientesXLSX(tipo) {
       M(t.total),
       M(t.pagado),
       T(fp, s.c),
-      T("Debe", s.debe)
+      M(ce === "fid" ? 0 : Math.max(t.saldo, 0)),
+      est
     ] };
   });
-  const cabUF = ["PISO", "U.F.", "LETRA (UBICACIÓN)", "M2 DPTO", "M2 ESPACIOS COMUNES", "M2 TOTALES", "PROPIETARIO / INQUILINO", "% DE C/DPTO", "EXPENSAS ORDINARIAS", "EXPENSAS EXTRAORDINARIAS", "TASA BARRIDO Y LIMPIEZA - MUN.", "EMSA / SAMSA", "TOTAL A PAGAR DEL MES", "SALDO ACUMULADO (*)", "TOTAL GENERAL A PAGAR", "IMPORTE PAGADO", "FECHA DE PAGO", "ESTADO"];
+  const cabUF = ["PISO", "U.F.", "LETRA (UBICACIÓN)", "M2 DPTO", "M2 ESPACIOS COMUNES", "M2 TOTALES", "PROPIETARIO / INQUILINO", "% DE C/DPTO", "EXPENSAS ORDINARIAS", "EXPENSAS EXTRAORDINARIAS", "TASA BARRIDO Y LIMPIEZA - MUN.", "EMSA / SAMSA", "TOTAL A PAGAR DEL MES", "SALDO ACUMULADO (*)", "TOTAL GENERAL A PAGAR", "IMPORTE PAGADO", "FECHA DE PAGO", "SALDO PENDIENTE", "ESTADO"];
   const fUC = (esUF ? [] : LST).map((u) => {
-    const { l, t, mes, sal, fp } = base(u), fid = /fideicomiso/i.test(ocup(u));
-    return { pend: t.saldo, celdas: [
+    const { l, t, mes, sal, fp } = base(u), fid = /fideicomiso/i.test(ocup(u)), ce = claveEstado(u), est = EST(ce);
+    return { pend: ce === "fid" ? 0 : t.saldo, est: est.v, celdas: [
       T(String(u.piso ?? ""), s.c),
       T(typeof u.uc === "number" ? u.uc : String(u.uc ?? ""), s.c),
       T(String(u.nro ?? ""), s.c),
@@ -2163,13 +2165,14 @@ function pendientesXLSX(tipo) {
       M(t.total),
       M(t.pagado),
       T(fp, s.c),
-      T("Debe", s.debe)
+      M(ce === "fid" ? 0 : Math.max(t.saldo, 0)),
+      est
     ] };
   });
-  const cabUC = ["PISO", "UC", "N° COCHERA", "M2", "PROPIETARIO", "EXPENSAS ORDINARIAS", "EXPENSAS EXTRAORDINARIAS", "TASA BARRIDO Y LIMPIEZA - MUN.", "EMSA / SAMSA", "TOTAL A PAGAR DEL MES", "DEUDA ACUMULADA (*)", "TOTAL GENERAL A PAGAR", "IMPORTE PAGADO", "FECHA DE PAGO", "ESTADO"];
-  const hoja = esUF ? arma("UF pendientes", `DETALLE EXPENSAS ${pl} · VTO.: ${venc} · UNIDADES FUNCIONALES PENDIENTES DE PAGO`, cabUF, [7, 6, 14, 9, 11, 10, 34, 9, 15, 15, 15, 14, 16, 16, 17, 15, 13, 9], null, fUF, [8, 9, 10, 11, 12, 13, 14, 15]) : arma("UC pendientes", `DETALLE EXPENSAS COCHERAS ${pl} · VTO.: ${venc} · UNIDADES COMPLEMENTARIAS PENDIENTES DE PAGO`, cabUC, [8, 7, 10, 8, 34, 15, 15, 15, 14, 16, 16, 17, 15, 13, 9], null, fUC, [5, 6, 7, 8, 9, 10, 11, 12]);
-  descargar(`EXP_${esUF ? "UF" : "UC"}_PENDIENTES_DE_PAGO_AL_${hd.slice(8, 10)}${hd.slice(5, 7)}${hd.slice(2, 4)}.xlsx`, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", XL.libro([hoja]));
-  toast(`Excel descargado: ${LST.length} ${esUF ? "UF" : "cocheras"} con deuda.`);
+  const cabUC = ["PISO", "UC", "N° COCHERA", "M2", "PROPIETARIO", "EXPENSAS ORDINARIAS", "EXPENSAS EXTRAORDINARIAS", "TASA BARRIDO Y LIMPIEZA - MUN.", "EMSA / SAMSA", "TOTAL A PAGAR DEL MES", "DEUDA ACUMULADA (*)", "TOTAL GENERAL A PAGAR", "IMPORTE PAGADO", "FECHA DE PAGO", "SALDO PENDIENTE", "ESTADO"];
+  const hoja = esUF ? arma("UF estado de pagos", `DETALLE EXPENSAS ${pl} · VTO.: ${venc} · UNIDADES FUNCIONALES · ESTADO DE PAGOS`, cabUF, [7, 6, 14, 9, 11, 10, 34, 9, 15, 15, 15, 14, 16, 16, 17, 15, 13, 16, 13], null, fUF, [8, 9, 10, 11, 12, 13, 14, 15, 17]) : arma("UC estado de pagos", `DETALLE EXPENSAS COCHERAS ${pl} · VTO.: ${venc} · UNIDADES COMPLEMENTARIAS · ESTADO DE PAGOS`, cabUC, [8, 7, 10, 8, 34, 15, 15, 15, 14, 16, 16, 17, 15, 13, 16, 13], null, fUC, [5, 6, 7, 8, 9, 10, 11, 12, 14]);
+  descargar(`EXP_${esUF ? "UF" : "UC"}_ESTADO_DE_PAGOS_AL_${hd.slice(8, 10)}${hd.slice(5, 7)}${hd.slice(2, 4)}.xlsx`, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", XL.libro([hoja]));
+  toast(`Excel descargado: ${LST.length} ${esUF ? "UF" : "cocheras"} en el listado.`);
 }
 function descargar(nombre, tipo, contenido) {
   const a = document.createElement("a");
