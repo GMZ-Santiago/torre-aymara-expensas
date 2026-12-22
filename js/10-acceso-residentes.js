@@ -88,10 +88,39 @@ async function registrar() {
   btn.disabled = true;
   msg("");
   try {
-    let u = S.user;
-    if (!u) u = (await createUserWithEmailAndPassword(auth, mail, p1)).user;
+    let u = S.user, reingreso = false;
+    if (!u) {
+      try {
+        u = (await createUserWithEmailAndPassword(auth, mail, p1)).user;
+      } catch (e0) {
+        if (e0.code !== "auth/email-already-in-use") throw e0;
+        try {
+          u = (await signInWithEmailAndPassword(auth, mail, p1)).user;
+          reingreso = true;
+        } catch (e1) {
+          throw e0;
+        }
+        let adm = false;
+        try {
+          adm = (await getDoc(doc(db, "admins", u.uid))).exists();
+        } catch (e2) {
+        }
+        if (adm) {
+          await signOut(auth);
+          btn.disabled = false;
+          return msg("Ese mail es de la administración. Usá otro mail para registrarte como vecino.");
+        }
+      }
+    }
     const base = { nombre: nombre.slice(0, 80), tel: tel.slice(0, 30), items, estado: "pendiente" };
     const ya = (await getDoc(doc(db, "solicitudes", u.uid))).exists();
+    if (reingreso && ya) {
+      S.res = S.res || u.uid;
+      await cargarSolic();
+      closeModal("m-login");
+      renderAll();
+      return toast("Ya tenías una cuenta: ingresaste. Si necesitás otra unidad, usá “Pedir otra unidad”.");
+    }
     if (ya) await updateDoc(doc(db, "solicitudes", u.uid), base);
     else await setDoc(doc(db, "solicitudes", u.uid), { ...base, email: String(u.email || mail).slice(0, 120), creada: serverTimestamp() });
     S.res = S.res || u.uid;
