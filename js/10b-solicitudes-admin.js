@@ -25,7 +25,9 @@ async function solicAbrir() {
 }
 function unidadesDeItem(it) {
   const k = soloAlfa(it.u);
-  return it.k === "d" ? S.units.filter((u) => u.tipo === "depto" && soloAlfa(String(u.piso) + u.letra) === k) : S.units.filter((u) => u.tipo === "cochera" && soloAlfa(u.uc) === k);
+  if (it.k === "d") return S.units.filter((u) => u.tipo === "depto" && soloAlfa(String(u.piso) + u.letra) === k);
+  const n = k.replace(/c$/, "").replace(/^0+(?=\d)/, "");
+  return S.units.filter((u) => u.tipo === "cochera" && (String(u.num) === n || String(u.uc) === n || soloAlfa(u.nro) === k));
 }
 const concedidas = (uidv) => S.units.filter((u) => (u.uids || []).includes(uidv));
 function renderSolics() {

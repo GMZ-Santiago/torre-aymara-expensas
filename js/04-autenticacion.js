@@ -1,5 +1,5 @@
 'use strict';
-onAuthStateChanged(auth, async (user) => {
+addEventListener("DOMContentLoaded", () => onAuthStateChanged(auth, async (user) => {
   S.user = user;
   S.isAdmin = false;
   S.res = null;
@@ -41,7 +41,7 @@ onAuthStateChanged(auth, async (user) => {
     S.quejas = null;
     S.solics = null;
   }
-});
+}));
 async function login() {
   try {
     await signInWithEmailAndPassword(auth, $("l-mail").value.trim(), $("l-pass").value);

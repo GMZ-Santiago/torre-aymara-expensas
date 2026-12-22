@@ -47,7 +47,7 @@ function regFila(k, u, r) {
   if (box.children.length >= 6) return;
   const d = document.createElement("div");
   d.className = "rg-it grid grid-cols-[5.5rem_1fr_6.5rem] gap-2";
-  d.innerHTML = `<select class="inp rg-k" aria-label="Tipo" onchange="this.parentNode.querySelector('.rg-u').placeholder = this.value === 'd' ? '4 B' : '12'"><option value="d">Depto</option><option value="c">Cochera</option></select><input class="inp rg-u" maxlength="12" aria-label="Unidad" placeholder="4 B"><select class="inp rg-r" aria-label="Sos"><option value="propietario">Propietario</option><option value="inquilino">Inquilino</option></select>`;
+  d.innerHTML = `<select class="inp rg-k" aria-label="Tipo" onchange="this.parentNode.querySelector('.rg-u').placeholder = this.value === 'd' ? '4 B' : '28'"><option value="d">Depto</option><option value="c">Cochera</option></select><input class="inp rg-u" maxlength="12" aria-label="Unidad" placeholder="4 B"><select class="inp rg-r" aria-label="Sos"><option value="propietario">Propietario</option><option value="inquilino">Inquilino</option></select>`;
   if (k) {
     d.querySelector(".rg-k").value = k;
     d.querySelector(".rg-u").value = u || "";
@@ -82,7 +82,7 @@ async function registrar() {
   if (!items.length) return msg("Indicá al menos una unidad.");
   for (const x of items) {
     if (x.k === "d" && !/^\d{1,2}\s*[A-Za-z]$/.test(x.u)) return msg(`“${x.u}” no es un departamento válido. Escribí piso y letra, por ejemplo 4 B.`);
-    if (x.k === "c" && !/^\d{1,3}$/.test(x.u)) return msg(`“${x.u}” no es una cochera válida. Escribí solo el número, por ejemplo 12.`);
+    if (x.k === "c" && !/^\d{1,3}\s*[Cc]?$/.test(x.u)) return msg(`“${x.u}” no es una cochera válida. Escribí solo el número, por ejemplo 12.`);
   }
   const btn = $("rg-btn");
   btn.disabled = true;
