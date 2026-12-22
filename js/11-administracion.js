@@ -151,7 +151,6 @@ async function guardarUnidad() {
     if (!isNaN(numero)) u.uc = numero;
     if ($("e-nro").value.trim()) u.nro = $("e-nro").value.trim();
   }
-  u.acc = accOf(u);
   S.priv[u.id] = { telefonos: parseTels($("e-tel").value) };
   const num = (i) => parseFloat($(i).value) || 0, { id, ...resto } = u, ops = [
     (b) => b.set(doc(db, "unidades", u.id), clean(resto)),
@@ -182,7 +181,6 @@ async function agregarUnidad() {
   const id = `${tipo}_${Date.now().toString(36)}`, orden = Math.max(0, ...S.units.filter((x) => x.tipo === tipo).map((x) => x.orden || 0)) + 1;
   const base = { tipo, m2, orden, sinEntregar: $("n-sin").checked, ocupante: $("n-ocup").value.trim() };
   const u = dep ? { ...base, piso: isNaN(+piso) ? piso : +piso, letra, uf: numero } : { ...base, piso, uc: numero, nro: $("n-nro").value.trim() };
-  u.acc = accOf({ ...u, id });
   const pv = { telefonos: parseTels($("n-tel").value) };
   await commit([(b) => b.set(doc(db, "unidades", id), clean(u)), (b) => b.set(doc(db, "privado", id), pv)]);
   S.units.push({ id, ...u });

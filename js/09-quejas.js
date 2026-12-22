@@ -5,9 +5,9 @@ const t10 = (t) => String(t || "").replace(/\D/g, "").slice(-10);
 const fQueja = (d) => d && !isNaN(new Date(d)) ? new Date(d).toLocaleString("es-AR", { timeZone: "America/Argentina/Buenos_Aires", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" }) : "—";
 const unidadesRes = () => [...S.units.filter((u) => u.tipo === "depto"), ...S.units.filter((u) => u.tipo !== "depto")].map(uname).join(" + ");
 function abrirQueja() {
-  if (!S.res) return toast("Ingresá con tu clave para dejar una queja.", "error");
+  if (!S.res || !S.units.length) return toast("Ingresá con tu cuenta para dejar una queja.", "error");
   ["q-nombre", "q-asunto", "q-texto"].forEach((i) => $(i).value = "");
-  $("q-nombre").value = S.units.length ? ocup(S.units.find((u) => u.tipo === "depto") || S.units[0]) : "";
+  $("q-nombre").value = S.solic && S.solic.nombre || "";
   $("q-quien").textContent = unidadesRes();
   $("q-msg").textContent = "";
   $("q-tipo").innerHTML = QTIPOS.map((t) => `<option>${t}</option>`).join("");
@@ -18,7 +18,7 @@ async function enviarQueja() {
     $("q-msg").textContent = t;
   };
   const nombre = $("q-nombre").value.trim(), tipo = $("q-tipo").value, asunto = $("q-asunto").value.trim(), texto = $("q-texto").value.trim();
-  if (!S.res) return msg("Tu sesión se cerró. Ingresá de nuevo con tu clave.");
+  if (!S.res) return msg("Tu sesión se cerró. Ingresá de nuevo.");
   if (nombre.length < 3) return msg("Escribí tu nombre.");
   if (asunto.length < 3) return msg("Escribí un asunto corto.");
   if (texto.length < 10) return msg("Contanos un poco más en el detalle.");
@@ -32,7 +32,7 @@ async function enviarQueja() {
   btn.disabled = true;
   msg("");
   try {
-    await setDoc(doc(db, "quejas", uid()), { acc: S.res, nombre: nombre.slice(0, 80), unidadTxt: unidadesRes().slice(0, 80), tipo, asunto: asunto.slice(0, 120), texto: texto.slice(0, 2e3), creada: serverTimestamp(), estado: "nueva" });
+    await setDoc(doc(db, "quejas", uid()), { uid: S.res, tel: String(S.solic && S.solic.tel || "").slice(0, 30), nombre: nombre.slice(0, 80), unidadTxt: unidadesRes().slice(0, 80), tipo, asunto: asunto.slice(0, 120), texto: texto.slice(0, 2e3), creada: serverTimestamp(), estado: "nueva" });
     try {
       localStorage.setItem("qult", String(Date.now()));
     } catch (e) {
@@ -57,7 +57,6 @@ function badgeQuejas() {
   e.textContent = n;
   e.classList.toggle("hidden", !n);
 }
-const cuentaDe = (x) => x.acc ? cuentasRes().find((c) => c.acc === x.acc) : null;
 async function renderQuejas(recargar) {
   const box = $("sec-quejas");
   if (!S.isAdmin) return;
@@ -70,7 +69,7 @@ async function renderQuejas(recargar) {
       return;
     }
   }
-  const f = S.qf, q = f.q.toLowerCase(), CT = new Map(cuentasRes().map((c) => [c.acc, c]));
+  const f = S.qf, q = f.q.toLowerCase(), CT = /* @__PURE__ */ new Map();
   const L = S.quejas.filter((x) => (!f.estado || x.estado === f.estado) && (!q || [x.nombre, x.asunto, x.texto, x.tel, x.unidadTxt, x.tipo].join(" ").toLowerCase().includes(q)));
   const cnt = (k) => S.quejas.filter((x) => x.estado === k).length;
   box.innerHTML = `
@@ -133,7 +132,7 @@ async function quejaBorrar(id) {
 }
 function quejasCSV() {
   if (!(S.quejas || []).length) return toast("Todavía no hay quejas.", "error");
-  const CT = new Map(cuentasRes().map((c) => [c.acc, c])), cel = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+  const CT = /* @__PURE__ */ new Map(), cel = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
   const filas = [["Fecha", "Estado", "Tipo", "Nombre", "Teléfono", "Unidad", "Asunto", "Detalle", "Nota"]];
   S.quejas.forEach((x) => filas.push([fQueja(x.f), (QEST[x.estado] || QEST.nueva)[0], x.tipo, x.nombre, (CT.get(x.acc) || {}).tel || x.tel || "", (CT.get(x.acc) || {}).nombre || x.unidadTxt || "", x.asunto, x.texto, x.nota || ""]));
   descargar("Quejas_Torre_Aymara.csv", "text/csv;charset=utf-8", "\uFEFF" + filas.map((f) => f.map(cel).join(";")).join("\r\n"));

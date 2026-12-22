@@ -44,7 +44,7 @@ async function publicarCopia(pid, pubMap) {
 async function leerUnidades() {
   if (!S.isAdmin) {
     if (!S.res) return { lista: [], copia: true };
-    return { lista: (await getDocs(query(collection(db, "unidades"), where("acc", "==", S.res)))).docs.map((d) => ({ ...d.data(), id: d.id })), copia: true };
+    return { lista: (await getDocs(query(collection(db, "unidades"), where("uids", "array-contains", S.res)))).docs.map((d) => ({ ...d.data(), id: d.id })), copia: true };
   }
   try {
     const s = await getDoc(doc(db, "publico", "unidades"));

@@ -4,15 +4,15 @@ onAuthStateChanged(auth, async (user) => {
   S.isAdmin = false;
   S.res = null;
   S.turPriv = null;
+  S.solic = null;
   if (user) {
-    const em = user.email || "";
-    if (em.endsWith("@" + RES_DOM)) S.res = em.split("@")[0];
-    else {
-      try {
-        S.isAdmin = (await getDoc(doc(db, "admins", user.uid))).exists();
-      } catch (e) {
-      }
-      if (!S.isAdmin) toast("Este usuario no tiene permisos de administrador.", "error");
+    try {
+      S.isAdmin = (await getDoc(doc(db, "admins", user.uid))).exists();
+    } catch (e) {
+    }
+    if (!S.isAdmin) {
+      S.res = user.uid;
+      await cargarSolic();
     }
   }
   if (P_CARGA) await P_CARGA.catch(() => {
@@ -34,8 +34,12 @@ onAuthStateChanged(auth, async (user) => {
     S.quejas = null;
     cargarQuejas().catch(() => {
     });
+    S.solics = null;
+    cargarSolics(true).catch(() => {
+    });
   } else {
     S.quejas = null;
+    S.solics = null;
   }
 });
 async function login() {
@@ -51,10 +55,9 @@ async function login() {
 const salir = () => signOut(auth);
 function adminBtn() {
   if (!S.user) {
-    loginModo("res");
-    loginPrellenar();
+    loginModo("in");
     openModal("m-login");
-    setTimeout(() => $($("r-unidad").value ? "r-clave" : "r-unidad").focus(), 50);
+    setTimeout(() => $("l-mail").focus(), 50);
     return;
   }
   if (!S.isAdmin) {

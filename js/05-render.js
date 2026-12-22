@@ -126,11 +126,19 @@ function renderAll() {
   $("role").className = "px-3 py-1.5 rounded-full text-xs " + (A ? "bg-emerald-500/10 text-emerald-400 border border-emerald-500/20" : "bg-slate-800 text-slate-300");
   $("btn-admin").innerHTML = S.user ? '<i class="fa-solid fa-gear"></i> Gestión' : '<i class="fa-solid fa-lock"></i> Ingresar';
   $("btn-out").classList.toggle("hidden", !S.user);
-  const pedir = !A && !S.res;
+  const pedir = !A && !S.res, sinVer = !A && (!S.res || !S.units.length), sol = S.solic, ap = !!S.res && S.units.length > 0;
   $("btn-admin").classList.toggle("hidden", !!S.res);
   $("acceso-card").classList.toggle("hidden", !pedir);
-  $("quejas-card").classList.toggle("hidden", !S.res);
-  $("tabs").classList.toggle("hidden", pedir);
+  $("quejas-card").classList.toggle("hidden", !ap);
+  $("tabs").classList.toggle("hidden", sinVer);
+  const pend = !!S.res && !S.units.length;
+  $("pend-card").classList.toggle("hidden", !pend);
+  if (pend) {
+    const e = sol && sol.estado;
+    $("pend-ttl").innerHTML = '<i class="fa-solid fa-hourglass-half"></i> ' + (!sol ? "Falta pedir acceso a tus unidades" : e === "rechazada" ? "Tu pedido no fue aprobado" : "Tu pedido está en revisión");
+    $("pend-txt").textContent = !sol ? "Ya tenés tu cuenta. Indicá qué unidades te corresponden para que la administración te habilite." : e === "rechazada" ? "Hablá con la administración o volvé a pedirlo corrigiendo los datos." : "La administración lo revisa. Cuando te aprueben, tocá “Actualizar” o volvé a entrar: vas a ver solo tus unidades.";
+    $("pend-btn").classList.toggle("hidden", !!sol && e === "pendiente");
+  }
   if ((S.tab === "balance" || S.tab === "turnos") && !A) S.tab = "depto";
   renderPorteria();
   renderTabla("depto");
@@ -143,7 +151,7 @@ function tab(t) {
   if ((t === "balance" || t === "turnos" || t === "quejas") && !S.isAdmin) t = "depto";
   S.tab = t;
   ["depto", "cochera", "resumen", "balance", "turnos", "quejas"].forEach((x) => $("sec-" + x).classList.toggle("hidden", x !== t));
-  if (!S.isAdmin && !S.res) ["depto", "cochera", "resumen", "balance", "turnos", "quejas"].forEach((x) => $("sec-" + x).classList.add("hidden"));
+  if (!S.isAdmin && (!S.res || !S.units.length)) ["depto", "cochera", "resumen", "balance", "turnos", "quejas"].forEach((x) => $("sec-" + x).classList.add("hidden"));
   $("tab-balance").classList.toggle("hidden", !S.isAdmin);
   $("tab-turnos").classList.toggle("hidden", !S.isAdmin);
   $("tab-quejas").classList.toggle("hidden", !S.isAdmin);
