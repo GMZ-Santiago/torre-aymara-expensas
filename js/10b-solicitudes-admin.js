@@ -18,6 +18,7 @@ async function cargarSolics(avisar) {
   if (!$("m-solic").classList.contains("hidden")) renderSolics();
 }
 async function solicAbrir() {
+  closeModal("m-admin");
   openModal("m-solic");
   if (!S.solics) await cargarSolics();
   renderSolics();

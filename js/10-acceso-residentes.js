@@ -101,7 +101,8 @@ async function registrar() {
     toast("Pedido enviado. La administración lo revisa y te habilita.");
   } catch (e) {
     const c = e && e.code;
-    msg(c === "auth/email-already-in-use" ? "Ese mail ya está registrado. Ingresá con tu contraseña o usá “Olvidé mi contraseña”." : c === "auth/invalid-email" ? "El email no es válido." : c === "auth/weak-password" ? "La contraseña es muy débil." : c === "auth/too-many-requests" ? "Demasiados intentos. Esperá unos minutos." : c === "permission-denied" ? "No se pudo enviar el pedido (permisos). Avisale a la administración." : "No se pudo completar. Revisá tu conexión e intentá de nuevo.");
+    console.error("registro", e);
+    msg(c === "auth/network-request-failed" ? "Sin conexión con el servidor. Revisá tu internet e intentá de nuevo." : c === "auth/admin-restricted-operation" || c === "auth/operation-not-allowed" ? "El registro está deshabilitado en Firebase (" + c + "). Avisale a la administración." : c === "auth/email-already-in-use" ? "Ese mail ya está registrado. Ingresá con tu contraseña o usá “Olvidé mi contraseña”." : c === "auth/invalid-email" ? "El email no es válido." : c === "auth/weak-password" ? "La contraseña es muy débil." : c === "auth/too-many-requests" ? "Demasiados intentos. Esperá unos minutos." : c === "permission-denied" ? "No se pudo enviar el pedido (permisos). Avisale a la administración." : "No se pudo completar (" + (c || e && e.message || "error") + "). Sacale una captura a este mensaje y mandásela a la administración.");
   }
   btn.disabled = false;
 }
