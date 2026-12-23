@@ -43,20 +43,20 @@ function filtrar(t, v) {
   renderTabla(t);
 }
 function renderTabla(t) {
-  const L = lista(t), pages = Math.max(1, Math.ceil(L.length / PS)), A = S.isAdmin;
+  const L = lista(t), pages = Math.max(1, Math.ceil(L.length / PS)), A = S.isAdmin, R = A || !!S.res;
   $("f-" + t).classList.toggle("hidden", !A);
   if (!A) S.f[t] = "";
   S.page[t] = Math.min(S.page[t], pages);
   const s = (S.page[t] - 1) * PS, rows = L.slice(s, s + PS);
-  const cols = A ? ["Unidad", "m²", "Titular", "Ordinarias", "EMSA/SAMSA", "Extra", "Tasa", "Saldo ant.", "Mora", "Total", "Pagado", "Estado", "WA"] : ["Unidad", "m²", "Titular", "Ordinarias", "EMSA/SAMSA", "Extra", "Tasa", "Total del mes"];
+  const cols = A ? ["Unidad", "m²", "Titular", "Ordinarias", "EMSA/SAMSA", "Extra", "Tasa", "Saldo ant.", "Mora", "Total", "Pagado", "Estado", "WA"] : ["Unidad", "m²", "Titular", "Ordinarias", "EMSA/SAMSA", "Extra", "Tasa", "Total del mes", "Pagado", "Estado"];
   $("th-" + t).innerHTML = `<tr>${cols.map((h) => `<th class="p-3 font-semibold">${h}</th>`).join("")}</tr>`;
   $("tb-" + t).innerHTML = rows.map((u) => {
-    const l = S.liqs[u.id], [lb, cl] = A ? estado(u, l) : ["", ""], c = (v) => `<td class="p-3 text-slate-300">${v}</td>`, x = l ? totV(l) : null;
+    const l = S.liqs[u.id], [lb, cl] = A || R && (!l || l._c || u.sinEntregar) ? estado(u, l) : ["—", "bg-slate-800 text-slate-400 border-slate-700"], c = (v) => `<td class="p-3 text-slate-300">${v}</td>`, x = l ? totV(l) : null;
     return `<tr onclick="detalle('${esc(u.id)}')" class="hover:bg-white/10 cursor-pointer">
       <td class="p-3"><div class="font-bold ${t === "depto" ? "text-blue-400" : "text-indigo-400"}">${esc(uname(u))}</div><div class="text-[10px] text-slate-500">${esc(usub(u))}</div></td>${c(u.m2 + " m²")}
       <td class="p-3 text-slate-200 max-w-[200px] truncate">${esc(ocup(u))}</td>
-      ${l ? c($f(l.ord)) + c($f(l.serv || 0)) + c($f(l.ext)) + c($f(l.tasa)) + (A ? c($f(l.deudaAnterior || 0)) + c($f(l.recargo || 0)) : "") + `<td class="p-3 font-bold text-white">${$f(x.total)}</td>` + (A ? u.sinEntregar ? c($f(x.total) + ' <span class="text-[10px] text-indigo-300">fideic.</span>') : x.pagado > 0 ? `<td class="p-3 font-semibold text-emerald-400">${$f(x.pagado)}</td>` : c("—") : "") : `<td class="p-3 text-slate-500" colspan="${A ? 8 : 5}">Sin liquidación en este período</td>`}
-      ${A ? `<td class="p-3"><span class="px-2.5 py-1 rounded-full text-[10px] font-semibold border ${cl}">${lb}</span></td>` : ""}
+      ${l ? c($f(l.ord)) + c($f(l.serv || 0)) + c($f(l.ext)) + c($f(l.tasa)) + (A ? c($f(l.deudaAnterior || 0)) + c($f(l.recargo || 0)) : "") + `<td class="p-3 font-bold text-white">${$f(x.total)}</td>` + (R ? u.sinEntregar ? c($f(x.total) + ' <span class="text-[10px] text-indigo-300">fideic.</span>') : x.pagado > 0 ? `<td class="p-3 font-semibold text-emerald-400">${$f(x.pagado)}</td>` : c("—") : "") : `<td class="p-3 text-slate-500" colspan="${A ? 8 : 6}">Sin liquidación en este período</td>`}
+      ${R ? `<td class="p-3"><span class="px-2.5 py-1 rounded-full text-[10px] font-semibold border ${cl}">${lb}</span></td>` : ""}
       ${A ? `<td class="p-3"><button onclick="event.stopPropagation();waUnidad('${esc(u.id)}')" aria-label="WhatsApp" class="px-2.5 py-1 bg-emerald-600/20 hover:bg-emerald-600 text-emerald-300 hover:text-white rounded-lg cursor-pointer"><i class="fa-brands fa-whatsapp"></i></button></td>` : ""}
     </tr>`;
   }).join("") || `<tr><td class="p-6 text-center text-slate-500" colspan="13">Sin resultados</td></tr>`;

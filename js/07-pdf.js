@@ -42,7 +42,7 @@ async function descargarPDF() {
   if (u.tipo === "depto") items.push([`Servicios EMSA N° ${p.nroEmsa || "S/N"} y SAMSA N° ${p.nroSamsa || "S/N"} (prorrateo por m²)`, l.serv || 0]);
   else if (l.serv) items.push([`Servicio EMSA N° ${p.nroEmsa || "S/N"} (prorrateo por m² entre cocheras)`, l.serv]);
   items.push(["Expensas extraordinarias", l.ext], ["Tasa municipal", l.tasa]);
-  if (S.isAdmin) items.push(["Saldo anterior", l.deudaAnterior || 0], ["Recargo por mora", l.recargo || 0]);
+  if (S.isAdmin || l._c) items.push(["Saldo anterior", l.deudaAnterior || 0], ["Recargo por mora", l.recargo || 0]);
   items.forEach(([k, v]) => {
     const lines = d.splitTextToSize(k, 130);
     d.text(lines, 18, y);
@@ -55,7 +55,7 @@ async function descargarPDF() {
   d.setFont("helvetica", "bold");
   d.setFontSize(11);
   d.setTextColor(30, 58, 138);
-  d.text(S.isAdmin ? "TOTAL A PAGAR:" : "EXPENSA DEL MES:", 18, y + 8);
+  d.text(S.isAdmin || l._c ? "TOTAL A PAGAR:" : "EXPENSA DEL MES:", 18, y + 8);
   d.text($f(t.total), 160, y + 8);
   y += 20;
   d.setTextColor(30, 41, 59);
@@ -63,7 +63,7 @@ async function descargarPDF() {
   if (u.sinEntregar) {
     d.text("Unidad sin entregar: expensas a cargo del fideicomiso.", 14, y);
     y += 10;
-  } else if (S.isAdmin) {
+  } else if (S.isAdmin || l._c) {
     d.text(`Pagado: ${$f(t.pagado)}      Saldo: ${$f(t.saldo)}`, 14, y);
     y += 10;
   } else {

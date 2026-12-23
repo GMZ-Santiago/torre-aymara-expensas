@@ -17,7 +17,10 @@ const splitLiq = (l) => {
 };
 function totV(l) {
   const t = tot(l);
-  if (!S.isAdmin && l.total != null) t.total = l.total;
+  if (!S.isAdmin && !l._c && l.total != null) {
+    t.total = l.total;
+    t.saldo = r2(t.total - t.pagado);
+  }
   return t;
 }
 const opsLiq = (pid, id, l) => {
@@ -60,8 +63,11 @@ async function leerLiqs(pid, adm = S.isAdmin, directo = false) {
     const m2 = {};
     await Promise.all(S.units.map(async (u) => {
       try {
-        const sn2 = await getDoc(doc(db, "periodos", pid, "liq", u.id));
-        if (sn2.exists()) m2[u.id] = sn2.data();
+        const [sn2, cu] = await Promise.all([getDoc(doc(db, "periodos", pid, "liq", u.id)), getDoc(doc(db, "periodos", pid, "cuenta", u.id)).catch(() => null)]);
+        if (sn2.exists()) {
+          m2[u.id] = { ...sn2.data() };
+          if (cu && cu.exists()) Object.assign(m2[u.id], cu.data(), { _c: 1 });
+        }
       } catch (e) {
       }
     }));

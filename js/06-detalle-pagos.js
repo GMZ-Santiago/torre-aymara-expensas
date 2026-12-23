@@ -12,10 +12,10 @@ function detalle(uid) {
   if (!l) h += '<p class="text-slate-400">Sin liquidación para este período.</p>';
   else {
     const t = totV(l);
-    h += `<div class="bg-slate-950 p-3 rounded-xl border border-slate-800">${row("Ordinarias", l.ord)}${row(u.tipo === "depto" ? "EMSA / SAMSA" : "EMSA (energía)", l.serv || 0)}${row("Extraordinarias", l.ext)}${row("Tasa municipal", l.tasa)}${A ? row("Saldo anterior", l.deudaAnterior || 0) + row("Recargo por mora", l.recargo || 0) : ""}</div>
-      <div class="bg-blue-950/40 border border-blue-500/30 p-3 rounded-xl flex justify-between"><b class="text-blue-200">${A ? "Total" : "Expensa"} ${plabel(S.pid)}</b><b class="text-base">${$f(t.total)}</b></div>`;
+    h += `<div class="bg-slate-950 p-3 rounded-xl border border-slate-800">${row("Ordinarias", l.ord)}${row(u.tipo === "depto" ? "EMSA / SAMSA" : "EMSA (energía)", l.serv || 0)}${row("Extraordinarias", l.ext)}${row("Tasa municipal", l.tasa)}${A || l._c ? row("Saldo anterior", l.deudaAnterior || 0) + row("Recargo por mora", l.recargo || 0) : ""}</div>
+      <div class="bg-blue-950/40 border border-blue-500/30 p-3 rounded-xl flex justify-between"><b class="text-blue-200">${A || l._c ? "Total" : "Expensa"} ${plabel(S.pid)}</b><b class="text-base">${$f(t.total)}</b></div>`;
     if (u.sinEntregar) h += `<div class="bg-indigo-950/30 border border-indigo-500/30 p-3 rounded-xl">Unidad sin entregar: estas expensas están a cargo del fideicomiso.<br>Importe a cargo del fideicomiso: <b>${$f(t.total)}</b></div>`;
-    else if (!A) h += '<p class="text-[11px] text-slate-400">El total incluye el saldo anterior y los recargos de tu unidad, si corresponden. Los pagos te los informa la administración.</p>';
+    else if (!A && !l._c) h += '<p class="text-[11px] text-slate-400">El total incluye el saldo anterior y los recargos de tu unidad, si corresponden. Los pagos te los informa la administración.</p>';
     else {
       h += `<div class="bg-slate-950 p-3 rounded-xl border border-slate-800">${row("Pagado", t.pagado, "text-emerald-400")}${row(t.saldo < -5e-3 ? "Saldo a favor (se descuenta el mes siguiente)" : t.saldo > 5e-3 ? "Saldo pendiente (pasa al mes siguiente)" : "Saldo", t.saldo, t.saldo > 5e-3 ? "text-amber-400" : t.saldo < -5e-3 ? "text-emerald-400" : "")}`;
       (l.pagos || []).forEach((g, i) => h += `<div class="flex justify-between text-[11px] text-slate-400 border-t border-slate-800 pt-1 mt-1"><span>${fdate(g.fecha)} ${esc(g.nota || "")}</span><span>${$f(g.monto)} ${A ? `<button onclick="quitarPago(${i})" aria-label="Quitar pago" class="text-rose-400 ml-2 cursor-pointer"><i class="fa-solid fa-trash"></i></button>` : ""}</span></div>`);
